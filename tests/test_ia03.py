@@ -65,6 +65,7 @@ class DecouplingTests(unittest.TestCase):
             "import starlette",
             "from starlette",
             "matplotlib",
+            "pandas",
             "from scripts",
             "import scripts",
             "import config",

@@ -39,7 +39,7 @@ las fuentes consultadas.
 ## Evidencia de ejecución
 
 - `python -m unittest discover -s tests -v`: 53 pruebas aprobadas (30 de IA-02 + 23 de IA-03).
-- Rendimiento medido: 20 000 filas, ≈0,8–0,9 s de cómputo, pico ≈18–22 MB, 2 000 SKU.
+- Rendimiento medido: 20 000 filas, ≈0,2–0,3 s de cómputo, pico ≈17–22 MB, 2 000 SKU.
 - Los rangos de páginas anteriores son diapositivas del PDF oficial de MIT OCW; FPP3 se
   verificó en línea y no se descargó.
 

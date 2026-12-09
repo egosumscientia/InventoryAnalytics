@@ -1,14 +1,15 @@
 """Funciones puras del núcleo analítico.
 
 No leen archivos, entorno, bases de datos ni frameworks web. Reciben contratos y devuelven
-contratos. Las únicas dependencias externas son pandas y la biblioteca estándar.
+contratos. La implementación usa solo la biblioteca estándar, para que el núcleo pueda
+embeberse en FactoryTwin sin incorporar dependencias de datos externas.
 """
 
+import math
 import re
 import unicodedata
-from typing import Iterable, List, Optional, Sequence, Tuple
-
-import pandas as pd
+from dataclasses import dataclass
+from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 from .contracts import (
     CATEGORIA_SIN_DEFINIR,
@@ -39,29 +40,7 @@ from .contracts import (
     WhatIfResult,
 )
 
-_REQUIRED_INPUT_COLUMNS = (
-    "codigo",
-    "nombre",
-    "categoria",
-    "ubicacion",
-    "cantidad",
-    "precio",
-)
-
-_CLEAN_COLUMNS = (
-    "codigo",
-    "codigo_original",
-    "nombre",
-    "categoria",
-    "categoria_normalizada",
-    "ubicacion",
-    "cantidad",
-    "precio",
-    "valor_total",
-    "valor_determinable",
-    "identidad_sku_valida",
-    "duplicado_clave",
-)
+_MISSING_TEXT = {"", "nan", "<na>", "none"}
 
 
 def _texto_llano(value: object) -> str:
@@ -74,110 +53,82 @@ def canonical_sku(value: object) -> Optional[str]:
     """
     Identidad SKU sin restricciones de formato.
 
-    Conserva mayúsculas, minúsculas y puntuación; solo normaliza Unicode, recorta extremos
-    y elimina espacios internos. Dos códigos distintos no se fusionan por prefijo ni longitud.
+    Conserva mayúsculas, minúsculas, espacios simples y puntuación; solo normaliza Unicode,
+    recorta extremos y colapsa espacios internos. Dos códigos distintos no se fusionan por
+    prefijo, longitud ni variantes de formato.
     """
     if value is None:
         return None
-    try:
-        if pd.isna(value):
-            return None
-    except (TypeError, ValueError):
-        pass
+    if isinstance(value, float) and math.isnan(value):
+        return None
     if isinstance(value, float) and value.is_integer():
         value = int(value)
     texto = unicodedata.normalize("NFC", str(value)).strip()
     if not texto:
         return None
-    # Colapsa espacios internos, pero no los elimina: evita fusionar identidades distintas.
     texto = re.sub(r"\s+", " ", texto)
     return texto or None
 
 
 def normalize_category(value: object) -> Tuple[str, str]:
-    if value is None:
+    if _is_missing(value):
         etiqueta = CATEGORIA_SIN_DEFINIR
     else:
-        try:
-            faltante = bool(pd.isna(value))
-        except (TypeError, ValueError):
-            faltante = False
-        if faltante:
+        etiqueta = re.sub(r"\s+", " ", str(value).strip())
+        if not etiqueta or etiqueta.casefold() in _MISSING_TEXT:
             etiqueta = CATEGORIA_SIN_DEFINIR
-        else:
-            etiqueta = re.sub(r"\s+", " ", str(value).strip())
-            if not etiqueta or etiqueta.casefold() in {"nan", "<na>", "none"}:
-                etiqueta = CATEGORIA_SIN_DEFINIR
     return etiqueta, _texto_llano(etiqueta)
 
 
-def _faltantes(serie: pd.Series) -> pd.Series:
-    return serie.isna() | serie.astype(str).str.strip().isin(
-        ["", "nan", "<NA>", "None"]
-    )
+def _is_missing(value: object) -> bool:
+    if value is None:
+        return True
+    if isinstance(value, float) and math.isnan(value):
+        return True
+    if isinstance(value, str):
+        return value.strip().casefold() in _MISSING_TEXT
+    return False
 
 
-def _etiqueta_texto(serie: pd.Series, default: str) -> pd.Series:
-    vacios = _faltantes(serie)
-    etiquetas = serie.astype(str).str.strip()
-    etiquetas = etiquetas.mask(
-        etiquetas.str.casefold().isin({"nan", "<na>", "none"}), default
-    )
-    return etiquetas.mask(vacios, default)
+def _label(value: object, default: str) -> Tuple[str, bool]:
+    """Devuelve (etiqueta, faltante)."""
+    if _is_missing(value):
+        return default, True
+    texto = re.sub(r"\s+", " ", str(value).strip())
+    if not texto or texto.casefold() in _MISSING_TEXT:
+        return default, True
+    return texto, False
 
 
-def _records_to_frame(records: Sequence[InventoryRecord]) -> pd.DataFrame:
-    filas = [
-        {
-            "codigo": r.codigo,
-            "nombre": r.nombre,
-            "categoria": r.categoria,
-            "ubicacion": r.ubicacion,
-            "cantidad": r.cantidad,
-            "precio": r.precio,
-            "valor_total": r.valor_total,
-        }
-        for r in records
-    ]
-    return pd.DataFrame(
-        filas, columns=list(_REQUIRED_INPUT_COLUMNS) + ["valor_total"]
-    )
+def _number(value: object) -> Tuple[Optional[float], str]:
+    """Devuelve (valor, estado): ok, missing o invalid."""
+    if _is_missing(value):
+        return None, "missing"
+    if isinstance(value, bool):
+        return None, "invalid"
+    try:
+        numero = float(value)
+    except (TypeError, ValueError):
+        return None, "invalid"
+    if not math.isfinite(numero):
+        return None, "invalid"
+    return numero, "ok"
 
 
-def _clean_records_to_frame(records: Sequence[CleanRecord]) -> pd.DataFrame:
-    filas = [
-        {
-            "codigo": r.codigo,
-            "codigo_original": r.codigo_original,
-            "nombre": r.nombre,
-            "categoria": r.categoria,
-            "categoria_normalizada": r.categoria_normalizada,
-            "ubicacion": r.ubicacion,
-            "cantidad": r.cantidad,
-            "precio": r.precio,
-            "valor_total": r.valor_total,
-            "valor_determinable": r.valor_determinable,
-            "identidad_sku_valida": r.identidad_sku_valida,
-            "duplicado_clave": r.duplicado_clave,
-        }
-        for r in records
-    ]
-    return pd.DataFrame(filas, columns=list(_CLEAN_COLUMNS))
-
-
-def _not_determinable(
-    completeness: Completeness, reason: NonDeterminable
-) -> Completeness:
-    return Completeness(
-        status=AnalysisStatus.NOT_DETERMINABLE,
-        is_complete=False,
-        total_records=completeness.total_records,
-        analyzed_records=completeness.analyzed_records,
-        excluded_records=completeness.excluded_records,
-        records_coverage_pct=completeness.records_coverage_pct,
-        value_coverage_pct=completeness.value_coverage_pct,
-        reasons=tuple(completeness.reasons) + (reason,),
-    )
+@dataclass
+class _Row:
+    codigo: str
+    codigo_original: str
+    nombre: str
+    categoria: str
+    categoria_normalizada: str
+    ubicacion: str
+    cantidad: Optional[float]
+    precio: Optional[float]
+    valor_total: Optional[float]
+    valor_determinable: bool
+    identidad_sku_valida: bool = True
+    duplicado_clave: bool = False
 
 
 def _build_completeness(
@@ -215,6 +166,29 @@ def _build_completeness(
     )
 
 
+def _not_determinable(
+    completeness: Completeness, reason: NonDeterminable
+) -> Completeness:
+    return Completeness(
+        status=AnalysisStatus.NOT_DETERMINABLE,
+        is_complete=False,
+        total_records=completeness.total_records,
+        analyzed_records=completeness.analyzed_records,
+        excluded_records=completeness.excluded_records,
+        records_coverage_pct=completeness.records_coverage_pct,
+        value_coverage_pct=completeness.value_coverage_pct,
+        reasons=tuple(completeness.reasons) + (reason,),
+    )
+
+
+def _validate_clean(clean: CleanInventory) -> None:
+    if clean.contract_version != CONTRACT_VERSION:
+        raise CoreError(
+            CoreErrorCode.INVALID_CONTRACT_VERSION,
+            f"Se esperaba contrato {CONTRACT_VERSION}; se recibió {clean.contract_version}.",
+        )
+
+
 def clean_inventory(
     dataset: InventoryDataset,
     parameters: Optional[AnalysisParameters] = None,
@@ -230,13 +204,9 @@ def clean_inventory(
     en_alcance = [
         r for r in dataset.records if dataset.scope.includes_location(r.ubicacion)
     ]
-    registros_fuera_alcance = len(dataset.records) - len(en_alcance)
-    work = _records_to_frame(en_alcance).copy()
-    declarado_original = pd.to_numeric(work["valor_total"], errors="coerce")
-
     report = {
-        "filas_entrada": int(len(work)),
-        "registros_fuera_alcance": int(registros_fuera_alcance),
+        "filas_entrada": len(en_alcance),
+        "registros_fuera_alcance": len(dataset.records) - len(en_alcance),
         "codigos_invalidos": 0,
         "duplicados_exactos": 0,
         "filas_salida": 0,
@@ -259,96 +229,150 @@ def clean_inventory(
         "conciliacion_valor": False,
     }
 
-    work["codigo_original"] = work["codigo"].astype(str).str.strip()
-    work["codigo"] = work["codigo"].map(canonical_sku)
-    report["codigos_invalidos"] = int(work["codigo"].isna().sum())
-    work = work.dropna(subset=["codigo"]).copy()
+    filas: List[_Row] = []
+    declarado = 0.0
+    tiene_declarado = False
+    for record in en_alcance:
+        codigo_original = "" if record.codigo is None else str(record.codigo).strip()
+        codigo = canonical_sku(record.codigo)
+        if codigo is None:
+            report["codigos_invalidos"] += 1
+            continue
 
-    report["categorias_faltantes"] = int(_faltantes(work["categoria"]).sum())
-    categorias = work["categoria"].map(normalize_category)
-    work["categoria"] = [item[0] for item in categorias]
-    work["categoria_normalizada"] = [item[1] for item in categorias]
-    etiquetas = (
-        work.drop_duplicates("categoria_normalizada")
-        .set_index("categoria_normalizada")["categoria"]
-    )
-    work["categoria"] = work["categoria_normalizada"].map(etiquetas)
+        nombre, nombre_faltante = _label(record.nombre, NOMBRE_SIN_DEFINIR)
+        ubicacion, ubicacion_faltante = _label(record.ubicacion, UBICACION_SIN_DEFINIR)
+        categoria, categoria_faltante = normalize_category(record.categoria)
+        if nombre_faltante:
+            report["nombres_faltantes"] += 1
+        if ubicacion_faltante:
+            report["ubicaciones_faltantes"] += 1
+        if categoria_faltante:
+            report["categorias_faltantes"] += 1
 
-    report["nombres_faltantes"] = int(_faltantes(work["nombre"]).sum())
-    report["ubicaciones_faltantes"] = int(_faltantes(work["ubicacion"]).sum())
-    work["nombre"] = _etiqueta_texto(work["nombre"], NOMBRE_SIN_DEFINIR)
-    work["ubicacion"] = _etiqueta_texto(work["ubicacion"], UBICACION_SIN_DEFINIR)
+        cantidad, estado_cantidad = _number(record.cantidad)
+        precio, estado_precio = _number(record.precio)
+        if estado_cantidad == "missing":
+            report["cantidades_faltantes"] += 1
+        elif estado_cantidad == "invalid":
+            report["cantidades_invalidas"] += 1
+        if cantidad is not None and cantidad < 0:
+            report["cantidades_negativas"] += 1
+        if estado_precio == "missing":
+            report["precios_faltantes"] += 1
+        elif estado_precio == "invalid":
+            report["precios_invalidos"] += 1
+        if precio is not None and precio <= 0:
+            report["precios_no_positivos"] += 1
 
-    cantidad_raw = work["cantidad"]
-    precio_raw = work["precio"]
-    work["cantidad"] = pd.to_numeric(cantidad_raw, errors="coerce")
-    work["precio"] = pd.to_numeric(precio_raw, errors="coerce")
+        valor_determinable = (
+            cantidad is not None
+            and precio is not None
+            and cantidad >= 0
+            and precio > 0
+        )
+        valor_total = round(cantidad * precio, 2) if valor_determinable else None
+        if valor_total is None:
+            report["valor_no_determinable_registros"] += 1
 
-    faltante_cantidad = _faltantes(cantidad_raw)
-    faltante_precio = _faltantes(precio_raw)
-    report["cantidades_faltantes"] = int(faltante_cantidad.sum())
-    report["cantidades_invalidas"] = int(
-        (~faltante_cantidad & work["cantidad"].isna()).sum()
-    )
-    report["cantidades_negativas"] = int((work["cantidad"] < 0).sum())
-    report["precios_faltantes"] = int(faltante_precio.sum())
-    report["precios_invalidos"] = int(
-        (~faltante_precio & work["precio"].isna()).sum()
-    )
-    report["precios_no_positivos"] = int((work["precio"] <= 0).sum())
+        declarado_valor, estado_declarado = _number(record.valor_total)
+        if estado_declarado == "ok" and declarado_valor is not None:
+            declarado += declarado_valor
+            tiene_declarado = True
 
-    valor_determinable = (
-        work["cantidad"].notna()
-        & work["precio"].notna()
-        & (work["cantidad"] >= 0)
-        & (work["precio"] > 0)
-    )
-    work["valor_determinable"] = valor_determinable
-    work["valor_total"] = (work["cantidad"] * work["precio"]).where(
-        valor_determinable
-    )
-    work["valor_total"] = work["valor_total"].round(2)
+        filas.append(
+            _Row(
+                codigo=codigo,
+                codigo_original=codigo_original,
+                nombre=nombre,
+                categoria=categoria,
+                categoria_normalizada=_texto_llano(categoria),
+                ubicacion=ubicacion,
+                cantidad=cantidad,
+                precio=precio,
+                valor_total=valor_total,
+                valor_determinable=valor_determinable,
+            )
+        )
 
-    if declarado_original.notna().any():
-        report["valor_total_declarado"] = float(declarado_original.sum())
+    if tiene_declarado:
+        report["valor_total_declarado"] = float(declarado)
 
-    nombres_norm = work["nombre"].map(_texto_llano)
-    nombres_por_codigo = (
-        pd.DataFrame({"codigo": work["codigo"], "nombre": nombres_norm})
-        .groupby("codigo")["nombre"]
-        .nunique()
-    )
-    codigos_conflicto = set(nombres_por_codigo[nombres_por_codigo > 1].index)
-    work["identidad_sku_valida"] = ~work["codigo"].isin(codigos_conflicto)
+    # Una sola etiqueta legible por clave normalizada.
+    etiquetas: Dict[str, str] = {}
+    for fila in filas:
+        etiquetas.setdefault(fila.categoria_normalizada, fila.categoria)
+    for fila in filas:
+        fila.categoria = etiquetas[fila.categoria_normalizada]
+
+    # Identidad: un código con nombres normalizados distintos no es determinable.
+    nombres_por_codigo: Dict[str, set] = {}
+    for fila in filas:
+        nombres_por_codigo.setdefault(fila.codigo, set()).add(
+            _texto_llano(fila.nombre)
+        )
+    codigos_conflicto = {
+        codigo for codigo, nombres in nombres_por_codigo.items() if len(nombres) > 1
+    }
     report["codigos_con_conflicto"] = len(codigos_conflicto)
-    report["registros_conflicto_identidad"] = int(
-        (~work["identidad_sku_valida"]).sum()
+    for fila in filas:
+        fila.identidad_sku_valida = fila.codigo not in codigos_conflicto
+        if not fila.identidad_sku_valida:
+            report["registros_conflicto_identidad"] += 1
+
+    # Duplicados de clave: mismo código y ubicación con cantidad/precio distintos.
+    firmas: Dict[Tuple[str, str], set] = {}
+    for fila in filas:
+        firmas.setdefault((fila.codigo, fila.ubicacion), set()).add(
+            (fila.cantidad, fila.precio)
+        )
+    for fila in filas:
+        firma = (fila.codigo, fila.ubicacion)
+        fila.duplicado_clave = len(firmas[firma]) > 1
+        if fila.duplicado_clave:
+            report["registros_duplicado_clave"] += 1
+
+    # Duplicados exactos sobre el registro analítico normalizado.
+    vistos = set()
+    unicos: List[_Row] = []
+    for fila in filas:
+        clave = (
+            fila.codigo,
+            fila.nombre,
+            fila.categoria,
+            fila.ubicacion,
+            fila.cantidad,
+            fila.precio,
+            fila.valor_total,
+        )
+        if clave in vistos:
+            report["duplicados_exactos"] += 1
+            continue
+        vistos.add(clave)
+        unicos.append(fila)
+    unicos.sort(key=lambda fila: (fila.codigo, fila.ubicacion))
+
+    limpios = tuple(
+        CleanRecord(
+            codigo=fila.codigo,
+            codigo_original=fila.codigo_original,
+            nombre=fila.nombre,
+            categoria=fila.categoria,
+            categoria_normalizada=fila.categoria_normalizada,
+            ubicacion=fila.ubicacion,
+            cantidad=fila.cantidad,
+            precio=fila.precio,
+            valor_total=fila.valor_total,
+            valor_determinable=fila.valor_determinable,
+            identidad_sku_valida=fila.identidad_sku_valida,
+            duplicado_clave=fila.duplicado_clave,
+        )
+        for fila in unicos
     )
 
-    firma = work["cantidad"].astype(str) + "|" + work["precio"].astype(str)
-    work["_firma_clave"] = firma
-    grupos = work.groupby(["codigo", "ubicacion"], dropna=False)
-    work["duplicado_clave"] = grupos["_firma_clave"].transform("nunique") > 1
-    report["registros_duplicado_clave"] = int(work["duplicado_clave"].sum())
-    work = work.drop(columns=["_firma_clave"])
-
-    subset_duplicados = [
-        "codigo",
-        "nombre",
-        "categoria",
-        "ubicacion",
-        "cantidad",
-        "precio",
-        "valor_total",
-    ]
-    antes_dedup = len(work)
-    work = work.drop_duplicates(subset=subset_duplicados, keep="first").copy()
-    report["duplicados_exactos"] = int(antes_dedup - len(work))
-
-    work = work.sort_values(["codigo", "ubicacion"]).reset_index(drop=True)
-    report["filas_salida"] = int(len(work))
-    report["valor_total_recalculado"] = float(work["valor_total"].sum())
-    report["valor_no_determinable_registros"] = int((~work["valor_determinable"]).sum())
+    report["filas_salida"] = len(limpios)
+    report["valor_total_recalculado"] = float(
+        sum(r.valor_total for r in limpios if r.valor_total is not None)
+    )
     report["conciliacion_filas"] = (
         report["filas_entrada"]
         == report["filas_salida"]
@@ -360,29 +384,6 @@ def clean_inventory(
         or abs(report["valor_total_declarado"] - report["valor_total_recalculado"])
         < 0.01
     )
-
-    limpios: List[CleanRecord] = []
-    for row in work.itertuples(index=False):
-        limpios.append(
-            CleanRecord(
-                codigo=row.codigo,
-                codigo_original=row.codigo_original,
-                nombre=row.nombre,
-                categoria=row.categoria,
-                categoria_normalizada=row.categoria_normalizada,
-                ubicacion=row.ubicacion,
-                cantidad=None
-                if pd.isna(row.cantidad)
-                else float(row.cantidad),
-                precio=None if pd.isna(row.precio) else float(row.precio),
-                valor_total=None
-                if pd.isna(row.valor_total)
-                else float(row.valor_total),
-                valor_determinable=bool(row.valor_determinable),
-                identidad_sku_valida=bool(row.identidad_sku_valida),
-                duplicado_clave=bool(row.duplicado_clave),
-            )
-        )
 
     total_unicos = report["filas_entrada"] - report["duplicados_exactos"]
     analizables = sum(
@@ -400,7 +401,7 @@ def clean_inventory(
         and r.valor_determinable
         and r.valor_total is not None
     )
-    motivos = []
+    motivos: List[NonDeterminable] = []
     if report["codigos_invalidos"]:
         motivos.append(
             NonDeterminable(
@@ -429,69 +430,64 @@ def clean_inventory(
     return CleanInventory(
         contract_version=CONTRACT_VERSION,
         scope=dataset.scope,
-        records=tuple(limpios),
+        records=limpios,
         report=CleaningReport(**report),
         completeness=completeness,
     )
 
 
-def _validate_clean(clean: CleanInventory) -> None:
-    if clean.contract_version != CONTRACT_VERSION:
-        raise CoreError(
-            CoreErrorCode.INVALID_CONTRACT_VERSION,
-            f"Se esperaba contrato {CONTRACT_VERSION}; se recibió {clean.contract_version}.",
+@dataclass
+class _SkuAgg:
+    codigo: str
+    nombre: str
+    categoria: str
+    cantidad: float
+    precio: float
+    valor_total: float
+    ubicaciones: Tuple[str, ...]
+    n_registros: int
+
+
+def _aggregate_by_sku(clean: CleanInventory) -> List[_SkuAgg]:
+    grupos: Dict[str, List[CleanRecord]] = {}
+    for record in clean.records:
+        if record.valor_determinable and record.identidad_sku_valida:
+            grupos.setdefault(record.codigo, []).append(record)
+
+    agregados: List[_SkuAgg] = []
+    for codigo, registros in grupos.items():
+        cantidad = sum(r.cantidad for r in registros if r.cantidad is not None)
+        valor_total = sum(
+            r.valor_total for r in registros if r.valor_total is not None
         )
-
-
-def _frame_clean(clean: CleanInventory) -> pd.DataFrame:
-    frame = _clean_records_to_frame(clean.records)
-    for columna in ("cantidad", "precio", "valor_total"):
-        frame[columna] = pd.to_numeric(frame[columna], errors="coerce")
-    return frame
-
-
-def _aggregate_by_sku(frame: pd.DataFrame) -> pd.DataFrame:
-    validos = frame[
-        frame["valor_determinable"] & frame["identidad_sku_valida"]
-    ].copy()
-    if validos.empty:
-        return pd.DataFrame(
-            columns=[
-                "codigo",
-                "nombre",
-                "categoria",
-                "cantidad",
-                "precio",
-                "valor_total",
-                "n_registros",
-                "ubicaciones",
-            ]
+        n_registros = len(registros)
+        precios = [r.precio for r in registros if r.precio is not None]
+        if cantidad > 0:
+            precio = valor_total / cantidad
+        elif precios:
+            precio = sum(precios) / len(precios)
+        else:
+            precio = 0.0
+        agregados.append(
+            _SkuAgg(
+                codigo=codigo,
+                nombre=registros[0].nombre,
+                categoria=registros[0].categoria,
+                cantidad=round(cantidad, 2),
+                precio=round(precio, 2),
+                valor_total=round(valor_total, 2),
+                ubicaciones=tuple(sorted({r.ubicacion for r in registros})),
+                n_registros=n_registros,
+            )
         )
-    agrupado = validos.groupby("codigo", as_index=False).agg(
-        nombre=("nombre", "first"),
-        categoria=("categoria", "first"),
-        cantidad=("cantidad", "sum"),
-        valor_total=("valor_total", "sum"),
-        n_registros=("codigo", "size"),
-        ubicaciones=("ubicacion", lambda s: sorted(set(str(x) for x in s))),
-    )
-    precio_promedio = validos.groupby("codigo")["precio"].mean()
-    agrupado["precio"] = (
-        (agrupado["valor_total"] / agrupado["cantidad"]).where(
-            agrupado["cantidad"] > 0
-        )
-    )
-    agrupado["precio"] = agrupado["precio"].fillna(
-        agrupado["codigo"].map(precio_promedio)
-    )
-    agrupado["precio"] = agrupado["precio"].round(2)
-    agrupado["valor_total"] = agrupado["valor_total"].round(2)
-    agrupado["cantidad"] = agrupado["cantidad"].round(2)
-    return agrupado
+    agregados.sort(key=lambda item: (-item.valor_total, item.codigo))
+    return agregados
 
 
 def _safe_float(value: object) -> Optional[float]:
-    if value is None or pd.isna(value):
+    if value is None:
+        return None
+    if isinstance(value, float) and math.isnan(value):
         return None
     return float(value)
 
@@ -502,18 +498,14 @@ def classify_abc(
 ) -> ABCResult:
     _validate_clean(clean)
     parametros = parameters or AnalysisParameters()
-    frame = _frame_clean(clean)
-    agrupado = _aggregate_by_sku(frame)
     thresholds = ABCThresholds(parametros.abc_a_threshold, parametros.abc_b_threshold)
-
     total_determinable = sum(
         r.valor_total
         for r in clean.records
         if r.valor_determinable and r.valor_total is not None
     )
-    total_determinable = float(total_determinable)
-
-    if agrupado.empty:
+    agregados = _aggregate_by_sku(clean)
+    if not agregados:
         motivo = NonDeterminable(
             "NO_CLASSIFIABLE_SKU",
             "No hay SKU con identidad y valor determinables para clasificar.",
@@ -527,15 +519,12 @@ def classify_abc(
             items=(),
             capital_a_pct=0.0,
             total_valor=0.0,
-            total_valor_determinable=round(total_determinable, 2),
+            total_valor_determinable=round(float(total_determinable), 2),
             thresholds=thresholds,
             non_determinable=completeness.reasons,
         )
 
-    agrupado = agrupado.sort_values(
-        ["valor_total", "codigo"], ascending=[False, True], kind="mergesort"
-    ).reset_index(drop=True)
-    total = float(agrupado["valor_total"].sum())
+    total = sum(item.valor_total for item in agregados)
     if total <= 0:
         motivo = NonDeterminable(
             "ZERO_CLASSIFIABLE_VALUE",
@@ -550,45 +539,40 @@ def classify_abc(
             items=(),
             capital_a_pct=0.0,
             total_valor=0.0,
-            total_valor_determinable=round(total_determinable, 2),
+            total_valor_determinable=round(float(total_determinable), 2),
             thresholds=thresholds,
             non_determinable=completeness.reasons,
         )
 
-    agrupado["participacion"] = agrupado["valor_total"] / total
-    agrupado["participacion_acum"] = agrupado["participacion"].cumsum()
-    agrupado["participacion_previa"] = (
-        agrupado["participacion_acum"] - agrupado["participacion"]
-    )
-
-    def _clase(previa: float) -> str:
+    items: List[ABCItem] = []
+    acumulado = 0.0
+    capital_a = 0.0
+    for agregado in agregados:
+        participacion = agregado.valor_total / total
+        previa = acumulado
+        acumulado += participacion
         if previa < parametros.abc_a_threshold:
-            return "A"
-        if previa < parametros.abc_b_threshold:
-            return "B"
-        return "C"
-
-    agrupado["clase_abc"] = agrupado["participacion_previa"].apply(_clase)
-    capital_a_pct = (
-        agrupado.loc[agrupado["clase_abc"] == "A", "valor_total"].sum() / total
-    )
-
-    items = tuple(
-        ABCItem(
-            codigo=row.codigo,
-            nombre=row.nombre,
-            categoria=row.categoria,
-            cantidad=_safe_float(row.cantidad),
-            precio=_safe_float(row.precio),
-            valor_total=_safe_float(row.valor_total),
-            participacion=_safe_float(row.participacion),
-            participacion_acum=_safe_float(row.participacion_acum),
-            clase_abc=row.clase_abc,
-            ubicaciones=tuple(row.ubicaciones),
-            n_registros=int(row.n_registros),
+            clase = "A"
+            capital_a += agregado.valor_total
+        elif previa < parametros.abc_b_threshold:
+            clase = "B"
+        else:
+            clase = "C"
+        items.append(
+            ABCItem(
+                codigo=agregado.codigo,
+                nombre=agregado.nombre,
+                categoria=agregado.categoria,
+                cantidad=_safe_float(agregado.cantidad),
+                precio=_safe_float(agregado.precio),
+                valor_total=_safe_float(agregado.valor_total),
+                participacion=participacion,
+                participacion_acum=acumulado,
+                clase_abc=clase,
+                ubicaciones=agregado.ubicaciones,
+                n_registros=agregado.n_registros,
+            )
         )
-        for row in agrupado.itertuples(index=False)
-    )
 
     completeness = clean.completeness
     if completeness.is_complete and total < total_determinable - 0.01:
@@ -604,10 +588,10 @@ def classify_abc(
         scope=clean.scope,
         status=completeness.status,
         completeness=completeness,
-        items=items,
-        capital_a_pct=round(float(capital_a_pct) * 100, 2),
+        items=tuple(items),
+        capital_a_pct=round(capital_a / total * 100, 2),
         total_valor=round(total, 2),
-        total_valor_determinable=round(total_determinable, 2),
+        total_valor_determinable=round(float(total_determinable), 2),
         thresholds=thresholds,
         non_determinable=completeness.reasons,
     )
@@ -620,92 +604,99 @@ def stock_status(
 ) -> StockResult:
     _validate_clean(clean)
     _ = parameters or AnalysisParameters()
-    frame = _frame_clean(clean)
-    if frame.empty:
-        return StockResult(
-            contract_version=CONTRACT_VERSION,
-            scope=clean.scope,
-            stock_scope=stock_scope,
-            status=AnalysisStatus.NOT_DETERMINABLE,
-            completeness=clean.completeness,
-            items=(),
-            non_determinable=clean.completeness.reasons,
+    if stock_scope not in (StockScope.SKU, StockScope.SKU_LOCATION):
+        raise CoreError(
+            CoreErrorCode.INVALID_PARAMETERS,
+            f"Ámbito de stock no soportado: {stock_scope}.",
         )
 
-    if stock_scope is StockScope.SKU:
-        claves = ["codigo"]
-    elif stock_scope is StockScope.SKU_LOCATION:
-        claves = ["codigo", "ubicacion"]
-    else:
-        raise CoreError(
-            CoreErrorCode.INVALID_PARAMETERS, f"Ámbito de stock no soportado: {stock_scope}."
+    grupos: Dict[Tuple[str, ...], List[CleanRecord]] = {}
+    for record in clean.records:
+        clave = (
+            (record.codigo,)
+            if stock_scope is StockScope.SKU
+            else (record.codigo, record.ubicacion)
         )
+        grupos.setdefault(clave, []).append(record)
 
     items: List[StockItem] = []
-    for clave, grupo in frame.groupby(claves, dropna=False, sort=True):
-        if isinstance(clave, tuple):
-            codigo = str(clave[0])
-            ubicacion = str(clave[1]) if len(clave) > 1 else None
-        else:
-            codigo = str(clave)
-            ubicacion = None
-        nombre = str(grupo["nombre"].iloc[0])
-        categoria = str(grupo["categoria"].iloc[0])
-        identidad_ok = bool(grupo["identidad_sku_valida"].all())
-        cantidad_valida = bool(
-            grupo["cantidad"].notna().all() and (grupo["cantidad"] >= 0).all()
+    for clave, registros in sorted(grupos.items()):
+        codigo = clave[0]
+        ubicacion = clave[1] if len(clave) > 1 else None
+        identidad_ok = all(r.identidad_sku_valida for r in registros)
+        cantidad_valida = all(
+            r.cantidad is not None and r.cantidad >= 0 for r in registros
         )
-        cantidad_determinable = bool(identidad_ok and cantidad_valida)
-        cantidad = float(grupo["cantidad"].sum()) if cantidad_determinable else None
-        valor_determinable = bool(
-            identidad_ok and grupo["valor_total"].notna().all()
+        cantidad_determinable = identidad_ok and cantidad_valida
+        cantidad = (
+            round(sum(r.cantidad for r in registros), 2)
+            if cantidad_determinable
+            else None
         )
-        valor_total = float(grupo["valor_total"].sum()) if valor_determinable else None
-        precio = None
+        valor_valido = all(r.valor_total is not None for r in registros)
+        valor_total = (
+            round(sum(r.valor_total for r in registros), 2)
+            if identidad_ok and valor_valido
+            else None
+        )
+        precios = [r.precio for r in registros if r.precio is not None]
         if cantidad is not None and valor_total is not None and cantidad > 0:
             precio = round(valor_total / cantidad, 2)
-        elif cantidad_determinable and not grupo["precio"].notna().all():
+        elif cantidad_determinable and not precios:
             precio = None
+        elif precios:
+            precio = round(sum(precios) / len(precios), 2)
         else:
-            precio = _safe_float(grupo["precio"].mean())
-        ubicaciones = tuple(
+            precio = None
+
+        ubicaciones: Dict[str, List[CleanRecord]] = {}
+        for record in registros:
+            ubicaciones.setdefault(record.ubicacion, []).append(record)
+        locations = tuple(
             StockLocation(
-                ubicacion=str(loc),
-                cantidad=float(sub["cantidad"].sum())
-                if sub["identidad_sku_valida"].all()
-                and sub["cantidad"].notna().all()
-                and (sub["cantidad"] >= 0).all()
+                ubicacion=loc,
+                cantidad=round(sum(r.cantidad for r in sub), 2)
+                if all(
+                    r.identidad_sku_valida
+                    and r.cantidad is not None
+                    and r.cantidad >= 0
+                    for r in sub
+                )
                 else None,
-                valor_total=float(sub["valor_total"].sum())
-                if sub["identidad_sku_valida"].all()
-                and sub["valor_total"].notna().all()
+                valor_total=round(sum(r.valor_total for r in sub), 2)
+                if all(
+                    r.identidad_sku_valida and r.valor_total is not None
+                    for r in sub
+                )
                 else None,
-                determinable=bool(
-                    sub["identidad_sku_valida"].all()
-                    and sub["cantidad"].notna().all()
-                    and (sub["cantidad"] >= 0).all()
+                determinable=all(
+                    r.identidad_sku_valida
+                    and r.cantidad is not None
+                    and r.cantidad >= 0
+                    for r in sub
                 ),
             )
-            for loc, sub in grupo.groupby("ubicacion", sort=True)
+            for loc, sub in sorted(ubicaciones.items())
         )
+
         determinable = bool(cantidad_determinable)
         agotado = bool(determinable and cantidad == 0.0)
         motivo = None
         if not identidad_ok:
             motivo = "Identidad SKU conflictiva; no se consolida."
         elif not determinable:
-            motivo = "Cantidad faltante o inválida en el ámbito."
+            motivo = "Cantidad faltante, inválida o negativa en el ámbito."
         items.append(
             StockItem(
                 codigo=codigo,
-                nombre=nombre,
-                categoria=categoria,
+                nombre=registros[0].nombre,
+                categoria=registros[0].categoria,
                 ambito=stock_scope,
                 ubicacion=ubicacion,
                 cantidad=cantidad,
                 precio=precio,
                 valor_total=valor_total,
-                locations=ubicaciones,
+                locations=locations,
                 determinable=determinable,
                 agotado=agotado,
                 motivo=motivo,
@@ -720,7 +711,7 @@ def stock_status(
         and r.cantidad is not None
         and r.cantidad >= 0
     )
-    motivos = []
+    motivos: List[NonDeterminable] = []
     if clean.report.codigos_invalidos:
         motivos.append(
             NonDeterminable(
@@ -785,8 +776,6 @@ def generate_alerts(
         for r in clean.records
         if r.valor_total is not None and r.valor_determinable
     )
-    total_valor = float(total_valor)
-
     alertas: List[Alert] = []
     for item in stock.items:
         if not item.agotado:
@@ -802,10 +791,11 @@ def generate_alerts(
             severidad = "Media"
         else:
             severidad = "Baja"
-        if stock_scope is StockScope.SKU:
-            detalle = "Existencia consolidada por SKU igual a 0."
-        else:
-            detalle = f"Existencia igual a 0 en la ubicación {item.ubicacion}."
+        detalle = (
+            "Existencia consolidada por SKU igual a 0."
+            if stock_scope is StockScope.SKU
+            else f"Existencia igual a 0 en la ubicación {item.ubicacion}."
+        )
         alertas.append(
             Alert(
                 tipo="AGOTADO",
@@ -827,7 +817,6 @@ def generate_alerts(
                 ),
             )
         )
-
     alertas.sort(
         key=lambda a: (a.prioridad_valor, a.codigo, a.ubicacion or ""),
         reverse=True,
@@ -857,7 +846,6 @@ def generate_alerts(
             ("dias_sin_movimiento",),
         ),
     ]
-    # Deduplicar por código conservando el orden.
     vistos = set()
     unicos = []
     for motivo in no_determinable:
@@ -873,7 +861,7 @@ def generate_alerts(
         completeness=stock.completeness,
         alerts=tuple(alertas),
         non_determinable=tuple(unicos),
-        total_valor=round(total_valor, 2),
+        total_valor=round(float(total_valor), 2),
         severity_high=parametros.severity_high,
         severity_medium=parametros.severity_medium,
     )
@@ -900,10 +888,11 @@ def simulate_what_if(
             "tasa_recuperacion debe estar en [0, 1].",
         )
 
-    frame = _frame_clean(clean)
     _, clave = normalize_category(categoria)
-    en_categoria = frame[frame["categoria_normalizada"] == clave].copy()
-    if en_categoria.empty:
+    en_categoria = [
+        r for r in clean.records if r.categoria_normalizada == clave
+    ]
+    if not en_categoria:
         vacio = _build_completeness(
             0,
             0,
@@ -935,17 +924,41 @@ def simulate_what_if(
             non_determinable=vacio.reasons,
         )
 
-    analizable = en_categoria[
-        en_categoria["valor_determinable"] & en_categoria["identidad_sku_valida"]
+    analizables = [
+        r for r in en_categoria if r.valor_determinable and r.identidad_sku_valida
     ]
-    agrupado = _aggregate_by_sku(en_categoria)
+    agrupado: Dict[str, List[CleanRecord]] = {}
+    for record in analizables:
+        agrupado.setdefault(record.codigo, []).append(record)
+
+    filas: List[Tuple[str, str, str, float, float, float]] = []
+    for codigo, registros in agrupado.items():
+        cantidad = sum(r.cantidad for r in registros if r.cantidad is not None)
+        valor_total = sum(
+            r.valor_total for r in registros if r.valor_total is not None
+        )
+        precios = [r.precio for r in registros if r.precio is not None]
+        precio = (
+            valor_total / cantidad
+            if cantidad > 0
+            else (sum(precios) / len(precios) if precios else 0.0)
+        )
+        filas.append(
+            (
+                codigo,
+                registros[0].nombre,
+                registros[0].categoria,
+                round(cantidad, 2),
+                round(precio, 2),
+                round(valor_total, 2),
+            )
+        )
+    filas.sort(key=lambda item: (-item[5], item[0]))
     if top_n is not None and top_n > 0:
-        agrupado = agrupado.sort_values(
-            ["valor_total", "codigo"], ascending=[False, True], kind="mergesort"
-        ).head(int(top_n))
+        filas = filas[: int(top_n)]
 
     porcentaje = float(porcentaje_reduccion) / 100.0
-    valor_actual = float(agrupado["valor_total"].sum())
+    valor_actual = sum(item[5] for item in filas)
     reduccion = valor_actual * porcentaje
     valor_post = valor_actual - reduccion
     if tasa_recuperacion is None:
@@ -961,38 +974,37 @@ def simulate_what_if(
         motivo_capital = None
 
     total_categoria = len(en_categoria)
-    analizados = len(analizable)
-    valor_total_categoria = float(
-        en_categoria.loc[en_categoria["valor_determinable"], "valor_total"].sum()
+    valor_total_categoria = sum(
+        r.valor_total
+        for r in en_categoria
+        if r.valor_determinable and r.valor_total is not None
     )
-    motivos = []
-    if total_categoria - analizados:
+    motivos: List[NonDeterminable] = []
+    if total_categoria - len(analizables):
         motivos.append(
             NonDeterminable(
                 "CATEGORY_PARTIAL",
-                f"{total_categoria - analizados} registro(s) de la categoría sin valor o identidad determinables.",
+                f"{total_categoria - len(analizables)} registro(s) de la categoría sin valor o identidad determinables.",
             )
         )
     completeness = _build_completeness(
         total_categoria,
-        analizados,
+        len(analizables),
         valor_total_categoria,
         valor_actual,
         motivos,
     )
-
     items = tuple(
         WhatIfItem(
-            codigo=row.codigo,
-            nombre=row.nombre,
-            categoria=row.categoria,
-            cantidad=_safe_float(row.cantidad),
-            precio=_safe_float(row.precio),
-            valor_total=_safe_float(row.valor_total),
+            codigo=codigo,
+            nombre=nombre,
+            categoria=categoria_item,
+            cantidad=cantidad,
+            precio=precio_item,
+            valor_total=valor,
         )
-        for row in agrupado.itertuples(index=False)
+        for codigo, nombre, categoria_item, cantidad, precio_item, valor in filas
     )
-
     return WhatIfResult(
         contract_version=CONTRACT_VERSION,
         scope=clean.scope,

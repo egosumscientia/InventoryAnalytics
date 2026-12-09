@@ -344,7 +344,7 @@ ausencia de pruebas (H-12).
 La implementación corrige el núcleo analítico y documenta sus límites científicos en la
 [matriz de trazabilidad](biblioteca-cientifica/matriz-trazabilidad.md). Evidencia ejecutable:
 `tests/test_ia02.py` y `tests/test_ia03.py`, 53 pruebas aprobadas. La lógica científica se
-movió a `inventory_core` con contratos v1.0.0; 20 000 filas se procesan en ≈0,8–0,9 s, con pico de ≈18–22 MB. Permanecen fuera del núcleo la autenticación, el
+movió a `inventory_core` con contratos v1.0.0; 20 000 filas se procesan en ≈0,2–0,3 s, con pico de ≈17–22 MB. Permanecen fuera del núcleo la autenticación, el
 historial, la concurrencia multiproceso y la versión del dataset. No se implementaron
 pronóstico, EOQ ni stock de seguridad: son materia de IA-05 y no se anticipan aquí.
 

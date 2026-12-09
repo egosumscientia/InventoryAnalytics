@@ -9,7 +9,7 @@
 | Componente | Responsabilidad | Dependencias permitidas |
 |---|---|---|
 | `inventory_core/contracts.py` | Contratos tipados y versionados: ámbito, registros, parámetros, resultados, errores, completitud y valores no determinables | Biblioteca estándar |
-| `inventory_core/core.py` | Funciones puras: limpieza, ABC, estado de existencias, alertas y what-if | pandas y `contracts` |
+| `inventory_core/core.py` | Funciones puras: limpieza, ABC, estado de existencias, alertas y what-if | Biblioteca estándar y `contracts` |
 | `scripts/data_clean.py` | Adaptador de laboratorio DataFrame → núcleo → DataFrame | pandas, `config`, núcleo |
 | `scripts/business_analysis.py` | Adaptador de laboratorio núcleo → diccionarios de la API | pandas, `config`, núcleo |
 | `server.py` | Adaptador HTTP FastAPI y carga de archivos | FastAPI, adaptadores |
@@ -17,8 +17,8 @@
 | `scripts/persistence.py` | Persistencia atómica de archivos | sistema de archivos |
 | `config.py` | Configuración del laboratorio (rutas, umbrales, identidad `lab`) | entorno, etiquetas de `contracts` |
 
-El núcleo no importa FastAPI, Starlette, matplotlib, `config`, `scripts`, `pathlib` ni lee
-variables de entorno. La prueba `test_core_has_no_infrastructure_imports` lo verifica.
+El núcleo no importa FastAPI, Starlette, matplotlib, pandas, `config`, `scripts`, `pathlib` ni
+lee variables de entorno; solo usa la biblioteca estándar. La prueba `test_core_has_no_infrastructure_imports` lo verifica.
 
 ## 2. Contratos
 
@@ -87,7 +87,7 @@ modificó ni se importó código de FactoryTwin.
 
 - 53 pruebas aprobadas: independencia, contratos, errores tipados, equivalencia adaptador →
   núcleo, residuos y rendimiento.
-- Rendimiento medido: 20 000 filas en ≈0,8–0,9 s de cómputo, pico ≈18–22 MB.
+- Rendimiento medido: 20 000 filas en ≈0,2–0,3 s de cómputo, pico ≈17–22 MB.
 - Limitaciones: no hay contrato ni acceso aprobado de FactoryTwin (D-07/B-07); no hay dataset
   real; autenticación, historial y concurrencia multiproceso pertenecen a FactoryTwin/IA-04.
   No se añadieron modelos científicos nuevos ni se modificó la biblioteca; M-14 es un hecho
