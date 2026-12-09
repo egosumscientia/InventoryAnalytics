@@ -62,4 +62,8 @@ reports/*.pdf
 *.sublime-project
 *.sublime-workspace
 
+# 📚 --- Biblioteca científica: copias locales no redistribuibles ---
+# MIT OCW y OpenStax usan CC BY-NC-SA 4.0; no se publican en Git.
+docs/biblioteca-cientifica/documentos/
+
 # 🧰 ---
