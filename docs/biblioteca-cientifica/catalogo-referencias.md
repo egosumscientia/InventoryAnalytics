@@ -4,7 +4,8 @@
 el encargo del propietario. IA-REF-001, IA-REF-002 e IA-REF-003 siguen pendientes de
 adquisición. Se descargaron 11 documentos: 8 PDF de MIT OCW y 3 secciones HTML de OpenStax.
 Todos tienen licencia no comercial o carecen de licencia de redistribución; se conservan
-únicamente en local y están excluidos de Git.
+únicamente en local y están excluidos de Git. IA-02 usó únicamente IA-REF-004 e IA-REF-005;
+OpenStax (IA-REF-006) quedó excluida por su restricción de ingestión en IA.
 
 ## Reglas de metadatos
 
@@ -118,7 +119,7 @@ Todos tienen licencia no comercial o carecen de licencia de redistribución; se 
 | Cobertura temática verificada | 6.2: rotación de inventario, días de venta en inventario, ciclo operativo y ciclo de conversión de efectivo. 19.1: capital de trabajo, razones corriente/rápida/efectivo, ciclo de caja y necesidades por industria. 19.5: costos de inventario (mantenimiento, pedido, escasez), beneficios de mantener inventario, valuación a costo o mercado; EOQ y JIT solo se mencionan, sin desarrollarse. |
 | Documentos locales | 3 páginas HTML en `docs/biblioteca-cientifica/documentos/openstax-principles-finance/` (solo local; excluidas de Git). |
 | SHA-256 | Véase la tabla siguiente. |
-| Estado | Autorizada y consultada; copia local no redistribuible y no apta para ingestión en IA generativa sin permiso. |
+| Estado | Autorizada para consulta humana; excluida de IA-02 por la restricción de ingestión en IA generativa. Copia local no redistribuible. |
 
 | Archivo local | SHA-256 |
 |---|---|
@@ -130,22 +131,26 @@ Todos tienen licencia no comercial o carecen de licencia de redistribución; se 
 
 | Método | Fuente disponible | Dictamen |
 |---|---|---|
-| M-01 Clasificación ABC por valor | MIT lec. 12 (ítems A y C) | Fundamento conceptual parcial; no cubre los umbrales 80/95 ni la convención del ítem que cruza el umbral. |
-| M-02 Umbrales ABC 80/95 | Ninguna | Requiere IA-REF-001 o IA-REF-002, o literatura adicional autorizada. |
-| M-03 Riesgo de quiebre por P25 | MIT lec. 11–12 (demanda probabilística, stock de seguridad, costos de backorder) | Fundamento teórico del quiebre y del stock de seguridad; el P25 como proxy no está fundamentado. Requiere política D-03 y datos de demanda/lead time. |
-| M-04 Sobre-stock por P75 | OpenStax 6.2 (días de venta en inventario), 19.5 (costos); MIT lec. 7–8 | Fundamento de cobertura y costo; el P75 como umbral operativo no está fundamentado. Requiere decisión D-05. |
-| M-05 Rotación | OpenStax 6.2 (rotación de inventario y días de venta en inventario) | Fundamento completo de la fórmula; requiere definir demanda/COGS, inventario promedio y periodo (D-02). |
-| M-06 Capital inmovilizado | OpenStax 19.1 (capital de trabajo y ciclo de conversión de efectivo), 6.2 y 19.5; MIT lec. 12 (costos implícitos) | Fundamento conceptual; la definición de capital muerto requiere D-04 y probablemente IA-REF-001/002. |
-| M-07 Simulación what-if | MIT lec. 7–8 (EOQ y extensiones), 11–12 (costos de backorder); OpenStax 19.5 (costos) | Permite construir un modelo económico; el modelo lineal actual no queda validado. Requiere datos, costos y decisiones D-05. |
-| M-08 Pronóstico de demanda | FPP3 caps. 2–5, 7–10 y 13; MIT lec. 3 | Fundamento completo para series temporales, suavizado exponencial, ARIMA, regresión dinámica, evaluación y backtesting. |
-| M-09 Nivel de servicio y stock de seguridad | MIT lec. 11–12 | Fundamento teórico; requiere demanda, lead time, variabilidad y política D-03. |
-| M-10 Normalización de códigos | Ninguna | Práctica de ingeniería de datos; requiere literatura adicional y D-06. |
-| M-11 Tratamiento de datos faltantes | Ninguna | Calidad de datos; requiere literatura adicional y D-05. |
-| M-12 Persistencia y auditoría | Ninguna | Ingeniería de software; fuera del alcance científico de esta biblioteca. |
+| M-01 Clasificación ABC por valor | MIT lec. 2, diap. 20–22; lec. 11, diap. 4 | Válida con restricciones: clasifica por valor de existencias, no por consumo anual ni variabilidad de demanda; umbrales configurables. |
+| M-02 Umbrales ABC 80/95 | MIT lec. 2, diap. 20 ("arbitrary classifications") | No son constantes científicas; se implementan como convención configurable. |
+| M-03 Riesgo de quiebre por P25 | MIT lec. 11, diap. 9–17; lec. 12, diap. 2–6 | La heurística P25 se eliminó: sin demanda, lead time, σL y nivel de servicio el resultado es no determinable. |
+| M-04 Sobre-stock por P75 | MIT lec. 7, diap. 11–14; lec. 8, diap. 9; lec. 9, diap. 2–4 | La heurística P75 se eliminó: sin cobertura y costo de posesión el resultado es no determinable. |
+| M-05 Rotación | Sin fuente utilizable; OpenStax 6.2 excluida por restricción de IA | No determinable; no se infiere por nombre de columna. Requiere ventas e inventario promedio explícitos y fuente autorizada. |
+| M-06 Capital inmovilizado | Sin fuente utilizable | No determinable; requiere antigüedad, días sin movimiento u obsolescencia. |
+| M-07 Simulación what-if | MIT lec. 7, diap. 13–15 y 27; lec. 12, diap. 4 | Válida solo como escenario aritmético; separa reducción teórica del valor y recuperación efectiva, que requiere tasa explícita. |
+| M-08 Pronóstico de demanda | FPP3 3.ª ed., cap. 5, 8–10 y 13; MIT lec. 3 | No implementado en IA-02; fundamento disponible para IA-05. |
+| M-09 Nivel de servicio y stock de seguridad | MIT lec. 11, diap. 9–17 y 20; lec. 12, diap. 2–6 | No implementado en IA-02; fundamento disponible para IA-05. |
+| M-10 Normalización de códigos | Sin fuente científica; práctica de ingeniería | Implementada con regla determinista y pruebas; no es una validación científica. |
+| M-11 Tratamiento de datos faltantes | Sin fuente científica; calidad de datos | Implementado con NaN explícito, conteo y conciliación. |
+| M-12 Persistencia y auditoría | Sin fuente científica; ingeniería de software | Parcial: atomicidad y procedencia; historial y concurrencia a IA-03. |
 
-**Brecha de valoración económica:** las fuentes abiertas solo cubren la rotación y la
-valuación a costo o mercado; no cubren FIFO, LIFO ni costo promedio ponderado. Se requiere
-confirmar la cobertura en IA-REF-001 o autorizar literatura contable adicional.
+**IA-02:** se usaron IA-REF-005 (MIT OCW) e IA-REF-004 (FPP3 en línea). OpenStax
+(IA-REF-006) no se usó porque su aviso prohíbe la ingestión en modelos de lenguaje o
+productos generativos sin permiso escrito.
+
+**Brecha de valoración económica:** las fuentes utilizables no cubren FIFO, LIFO ni costo
+promedio ponderado; OpenStax, que solo menciona costo o mercado, está excluida de IA-02. Se
+requiere confirmar la cobertura en IA-REF-001 o autorizar literatura contable adicional.
 
 ## Resumen
 

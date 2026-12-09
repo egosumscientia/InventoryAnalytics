@@ -10,7 +10,7 @@
   </div>
   {% endfor %}
   <div class="bg-white rounded-xl shadow p-4 text-center" id="kpi-capital-riesgo">
-    <h3 class="text-gray-500 text-sm uppercase">Capital en Riesgo (%)</h3>
+    <h3 class="text-gray-500 text-sm uppercase">Valor agotado (%)</h3>
     <p class="text-2xl font-bold mt-2 text-gray-700">...</p>
   </div>
 </div>
@@ -60,9 +60,7 @@
         <label for="alerts-filter" class="text-gray-500">Filtro</label>
         <select id="alerts-filter" class="border rounded px-2 py-1 focus:outline-none focus:ring text-gray-700">
           <option value="ALL">Todas</option>
-          <option value="SOBRE_STOCK">Sobre stock</option>
-          <option value="RIESGO_QUIEBRE">Riesgo quiebre</option>
-          <option value="CAPITAL_MUERTO">Capital muerto</option>
+          <option value="AGOTADO">Agotado</option>
         </select>
       </div>
     </div>
@@ -200,9 +198,7 @@
     container.innerHTML = "";
     slice.forEach((alerta) => {
       const badgeColors = {
-        "SOBRE_STOCK": "bg-yellow-100 text-yellow-800",
-        "RIESGO_QUIEBRE": "bg-red-100 text-red-800",
-        "CAPITAL_MUERTO": "bg-blue-100 text-blue-800",
+        "AGOTADO": "bg-red-100 text-red-800",
       };
       const badge = badgeColors[alerta.tipo] || "bg-gray-100 text-gray-800";
       const sevColors = {
@@ -275,11 +271,11 @@
     if (!window.__catTotals || !cat) return;
     const totalCat = window.__catTotals[cat] || window.__catTotals[cat.toLowerCase()];
     if (!totalCat) return;
-    const pct = red > 1 ? red / 100 : red;
+    const pct = red / 100;
     const impacted = totalCat * pct;
     previewEl.innerHTML = `
-      <div class="text-sm font-semibold">Impacto estimado: ${moneyFmt(impacted)}</div>
-      <div class="text-xs text-gray-500">No modifica datos reales${topn ? ` | Top N: ${topn}` : ""}</div>
+      <div class="text-sm font-semibold">Reducción teórica del valor: ${moneyFmt(impacted)}</div>
+      <div class="text-xs text-gray-500">No modifica datos reales ni estima recuperación efectiva${topn ? ` | Top N: ${topn}` : ""}</div>
     `;
   }
 
@@ -299,8 +295,12 @@
       const data = await res.json();
       resultEl.innerHTML = `
         <div class="flex justify-between text-sm">
-          <span>Capital liberado</span>
-          <strong>${moneyFmt(data.capital_liberado)}</strong>
+          <span>Reducción teórica del valor</span>
+          <strong>${moneyFmt(data.reduccion_valor_existencias)}</strong>
+        </div>
+        <div class="flex justify-between text-sm text-gray-600">
+          <span>Capital recuperable efectivo</span>
+          <span>${data.capital_recuperable_determinable ? moneyFmt(data.capital_recuperable_efectivo) : "No determinable"}</span>
         </div>
         <div class="flex justify-between text-sm text-gray-600">
           <span>Valor actual</span>
@@ -318,6 +318,9 @@
       `;
       if (data.mensaje) {
         resultEl.innerHTML += `<p class="text-xs text-gray-500 mt-2">${data.mensaje}</p>`;
+      }
+      if (data.motivo_capital) {
+        resultEl.innerHTML += `<p class="text-xs text-gray-500 mt-1">${data.motivo_capital}</p>`;
       }
     } catch (err) {
       resultEl.textContent = "";

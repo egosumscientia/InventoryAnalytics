@@ -18,6 +18,10 @@ técnicos, científicos, legales y de seguridad demostrados.
 | B-09 | No se definió dónde vivirán pruebas, persistencia y observabilidad | Riesgo de duplicar infraestructura de FactoryTwin | IA-02 a IA-04 | Decidir propietario de infraestructura (D-09) |
 | B-11 | No se identificó el dataset que produjo `reports/latest_summary.json` | No hay línea base reproducible | IA-02 | Aportar dataset y procedencia (D-11) |
 
+IA-02 resolvió B-02 a B-06 en el alcance implementado mediante políticas explícitas y
+resultados no determinables cuando faltan datos. B-01 (referencias comerciales), B-09
+(historial y concurrencia multiproceso) y B-11 (dataset real) subsisten.
+
 Los identificadores B-08, B-10 y B-12 se retiraron por ser exclusivamente administrativos;
 la autorización única de cada etapa cubre la implementación, validación, commit y push, y el
 alcance de IA-05 se fija al autorizar esa etapa.
@@ -27,14 +31,14 @@ alcance de IA-05 se fija al autorizar esa etapa.
 | ID | Decisión | Opciones | Recomendación documental | Estado |
 |---|---|---|---|---|
 | D-01 | Autorización de referencias | (a) autorizar las cinco con acceso legítimo; (b) autorizar solo las abiertas; (c) sustituir referencias | Autorizadas IA-REF-004/005/006 (2026-12-09); solicitar adquisición de IA-REF-001 y IA-REF-002 | Parcial |
-| D-02 | Fuente de demanda/rotación | (a) ventas históricas; (b) salidas de almacén; (c) ninguna, declarar no determinado | (a) con periodo y unidades explícitos | Pendiente |
-| D-03 | Política de quiebre | (a) nivel de servicio objetivo; (b) punto de reorden con lead time; (c) solo alerta descriptiva | (a) o (b) antes de llamar "riesgo" a la alerta | Pendiente |
-| D-04 | Capital inmovilizado | (a) días sin movimiento; (b) cobertura excesiva; (c) obsolescencia declarada | (a) con umbral autorizado | Pendiente |
-| D-05 | Datos faltantes y economía | (a) descartar con reporte; (b) imputar con regla; (c) marcar no determinado; moneda e impuestos | (c) para cantidad; (a) para precio inválido | Pendiente |
-| D-06 | Identidad de SKU y categorías | (a) código canónico único; (b) código + ubicación; (c) lote | (a) para ABC; (b) para stock físico | Pendiente |
+| D-02 | Fuente de demanda/rotación | (a) ventas históricas; (b) salidas de almacén; (c) ninguna, declarar no determinado | (c) en IA-02: rotación no determinable sin ventas e inventario promedio explícitos | Resuelta IA-02 |
+| D-03 | Política de quiebre | (a) nivel de servicio objetivo; (b) punto de reorden con lead time; (c) solo alerta descriptiva | (c) en IA-02: no se emite riesgo de quiebre sin demanda, lead time y nivel de servicio | Resuelta IA-02 |
+| D-04 | Capital inmovilizado | (a) días sin movimiento; (b) cobertura excesiva; (c) obsolescencia declarada | (c) en IA-02: no se emite capital inmovilizado sin antigüedad o días sin movimiento | Resuelta IA-02 |
+| D-05 | Datos faltantes y economía | (a) descartar con reporte; (b) imputar con regla; (c) marcar no determinado; moneda e impuestos | (c) para cantidad; valor solo con cantidad ≥ 0 y precio > 0; conciliación cuantificada | Resuelta IA-02 |
+| D-06 | Identidad de SKU y categorías | (a) código canónico único; (b) código + ubicación; (c) lote | (a) para ABC; conflictos de nombre excluidos y cuantificados | Resuelta IA-02 |
 | D-07 | Frontera con FactoryTwin | (a) núcleo como servicio; (b) biblioteca embebida; (c) ETL previo | Depende de la arquitectura de FactoryTwin | Pendiente |
-| D-09 | Infraestructura de pruebas/persistencia | (a) reutilizar FactoryTwin; (b) infraestructura local temporal | (a) para evitar duplicación | Pendiente |
-| D-11 | Dataset de validación | (a) aportar dataset real anonimizado; (b) usar generador sintético; (c) ambos | (c), con el real como referencia | Pendiente |
+| D-09 | Infraestructura de pruebas/persistencia | (a) reutilizar FactoryTwin; (b) infraestructura local temporal | (b) en IA-02: pruebas locales sin duplicar FactoryTwin; persistencia completa en IA-03 | Parcial IA-02 |
+| D-11 | Dataset de validación | (a) aportar dataset real anonimizado; (b) usar generador sintético; (c) ambos | (b) en IA-02: fixtures sintéticos; el dataset real sigue pendiente | Parcial IA-02 |
 
 D-08, D-10 y D-12 se retiraron por ser decisiones exclusivamente administrativas: la
 autorización única de etapa comprende correcciones, commit y push, y el alcance de IA-05 se
@@ -53,5 +57,6 @@ fija al autorizar esa etapa.
 ## 4. Estado
 
 D-01 está parcialmente resuelta: IA-REF-004, IA-REF-005 e IA-REF-006 fueron autorizadas y
-verificadas el 2026-12-09. D-02 a D-07, D-09 y D-11 permanecen pendientes. IA-01 fue
-autorizada el 2026-12-09 y se cierra con commit y push a `origin/main`.
+verificadas el 2026-12-09; IA-REF-001 a IA-REF-003 siguen pendientes de adquisición.
+D-02 a D-06 quedaron resueltas para IA-02; D-09 y D-11 son parciales; D-07 sigue pendiente.
+IA-02 fue autorizada y ejecutada el 2026-12-09; su dictamen queda a revisión del propietario.

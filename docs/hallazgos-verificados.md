@@ -1,29 +1,31 @@
 # Hallazgos verificados estáticamente
 
-**Línea base:** `e1605f134e2350b664368c91b980eeaf2c417d39`
-**Método:** lectura del código y contraste con su propia documentación. No se ejecutaron
-pruebas ni se infirieron resultados de datos no disponibles. Cada causa es demostrable por
-inspección; las hipótesis no comprobadas se marcan como riesgo.
+**Línea base de los hallazgos:** `e1605f134e2350b664368c91b980eeaf2c417d39`.
+**Línea base de la corrección:** `4f41ff6`.
+**Método:** en IA-01, lectura del código y contraste con su documentación. En IA-02 se
+añadieron pruebas ejecutables y validaciones numéricas independientes; las hipótesis no
+comprobadas se marcan como riesgo. Las referencias `archivo:línea` de cada hallazgo
+corresponden a la línea base `e1605`; el estado corregido se verifica con `tests/test_ia02.py`.
 
-| ID | Tema | Severidad | Estado |
+| ID | Tema | Severidad | Estado IA-02 |
 |---|---|---|---|
-| H-01 | Clasificación ABC: límites y semántica del acumulado | Alta | Confirmado |
-| H-02 | ABC a nivel de fila, no de SKU | Alta | Confirmado |
-| H-03 | Normalización de códigos restrictiva, con colisiones y descarte silencioso | Alta | Confirmado |
-| H-04 | Datos faltantes convertidos en cero y filas descartadas sin métricas | Alta | Confirmado |
-| H-05 | Agotamiento y quiebre sin demanda, lead time ni nivel de servicio | Alta | Confirmado |
-| H-06 | Sobre-stock por percentil, sin costo de posesión | Media | Confirmado |
-| H-07 | Rotación inferida por nombre de columna; ausencia equivale a cero | Alta | Confirmado |
-| H-08 | Capital inmovilizado definido por dos percentiles superpuestos | Alta | Confirmado |
-| H-09 | Simulación económica lineal y ambigua en el porcentaje | Alta | Confirmado |
-| H-10 | Umbrales fijos y dispersos, no configurables | Media | Confirmado |
-| H-11 | Persistencia no atómica, sin historial, auditoría ni concurrencia | Alta | Confirmado |
-| H-12 | Ausencia total de pruebas automatizadas | Alta | Confirmado |
-| H-13 | Superficie de carga y exposición sin autenticación | Media | Confirmado / riesgo |
-| H-14 | Dependencias web sin versión fijada | Media | Confirmado |
-| H-15 | Taxonomía de categorías no canónica | Media | Confirmado |
-| H-16 | Resumen persistido no reproducible desde el repositorio | Media | Confirmado |
-| H-17 | `valor_total` existente se confía sin recomputar | Baja | Confirmado |
+| H-01 | Clasificación ABC: límites y semántica del acumulado | Alta | Corregido: regla inclusiva determinista |
+| H-02 | ABC a nivel de fila, no de SKU | Alta | Corregido: agregación por código |
+| H-03 | Normalización de códigos restrictiva, con colisiones y descarte silencioso | Alta | Corregido: normalización no destructiva y conteo |
+| H-04 | Datos faltantes convertidos en cero y filas descartadas sin métricas | Alta | Corregido: NaN explícito y conciliación |
+| H-05 | Agotamiento y quiebre sin demanda, lead time ni nivel de servicio | Alta | Corregido: P25 eliminado; solo agotado factual |
+| H-06 | Sobre-stock por percentil, sin costo de posesión | Media | Corregido: P75 eliminado |
+| H-07 | Rotación inferida por nombre de columna; ausencia equivale a cero | Alta | Corregido: rotación no determinable |
+| H-08 | Capital inmovilizado definido por dos percentiles superpuestos | Alta | Corregido: regla eliminada |
+| H-09 | Simulación económica lineal y ambigua en el porcentaje | Alta | Corregido: porcentaje único y separación teórica/efectiva |
+| H-10 | Umbrales fijos y dispersos, no configurables | Media | Corregido: configuración centralizada |
+| H-11 | Persistencia no atómica, sin historial, auditoría ni concurrencia | Alta | Parcial: atomicidad y bloqueo; historial a IA-03 |
+| H-12 | Ausencia total de pruebas automatizadas | Alta | Corregido: 30 pruebas |
+| H-13 | Superficie de carga y exposición sin autenticación | Media | Parcial: límite en streaming; acceso a IA-03 |
+| H-14 | Dependencias web sin versión fijada | Media | Corregido: versiones fijadas |
+| H-15 | Taxonomía de categorías no canónica | Media | Parcial: clave normalizada; sin mapa semántico de sinónimos |
+| H-16 | Resumen persistido no reproducible desde el repositorio | Media | Parcial: hash, fecha y parámetros; dataset a IA-03/IA-04 |
+| H-17 | `valor_total` existente se confía sin recomputar | Baja | Corregido: recálculo obligatorio |
 
 ---
 
@@ -333,4 +335,13 @@ recomputación.
 Las diez áreas solicitadas quedan cubiertas: ABC (H-01, H-02), agotamiento (H-04, H-05),
 rotación (H-07), capital inmovilizado (H-08), normalización de códigos (H-03), datos
 faltantes (H-04), simulación económica (H-09), umbrales (H-10), persistencia (H-11, H-16) y
-ausencia de pruebas (H-12). No se modificó código para corregirlas.
+ausencia de pruebas (H-12).
+
+## Resolución IA-02
+
+La implementación corrige el núcleo analítico y documenta sus límites científicos en la
+[matriz de trazabilidad](biblioteca-cientifica/matriz-trazabilidad.md). Evidencia ejecutable:
+`tests/test_ia02.py`, 30 pruebas aprobadas; 20 000 filas procesadas en ≈2,1 s con pico de
+≈15 MB. Permanecen en IA-03 la autenticación, el historial, la concurrencia multiproceso y
+la versión del dataset. No se implementaron pronóstico, EOQ ni stock de seguridad: son
+materia de IA-05 y no se anticipan aquí.

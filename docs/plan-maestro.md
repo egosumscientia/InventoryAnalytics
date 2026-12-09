@@ -3,7 +3,8 @@
 **Repositorio:** `egosumscientia/InventoryAnalytics`
 **Línea base:** `e1605f134e2350b664368c91b980eeaf2c417d39`
 **Fecha de formulación:** 2026-12-09
-**Estado global:** IA-01 ejecutada y autorizada para cierre con commit y push. IA-02 no iniciada.
+**Estado global:** IA-01 cerrada; IA-02 ejecutada el 2026-12-09 sobre `4f41ff6` con 30 pruebas
+aprobadas; IA-03 no iniciada.
 
 ## 1. Propósito
 
@@ -51,7 +52,8 @@ interfaz ni persistencia.
 - **Autorización y entrega:** una sola autorización del propietario cubre implementación,
   validación, commit y push de la etapa.
 - **Dependencias:** B-01 a B-06 y B-11.
-- **Estado:** no iniciada.
+- **Estado:** ejecutada el 2026-12-09 sobre `4f41ff6`; 30 pruebas aprobadas. El dictamen y
+  los límites reales están en la matriz; la aceptación formal del propietario queda pendiente.
 
 ### IA-03 — Preparación arquitectónica
 

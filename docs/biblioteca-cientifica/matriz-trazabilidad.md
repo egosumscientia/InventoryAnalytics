@@ -1,36 +1,47 @@
 # Matriz de trazabilidad científica
 
-**Regla:** una fila solo puede completar capítulo, sección y ecuación cuando la fuente esté
-autorizada y efectivamente consultada. En el estado actual todas las celdas de ubicación
-permanecen como "No consultado" y no se inventa ninguna referencia.
+**Estado:** IA-02 ejecutada el 2026-12-09 sobre la línea base `4f41ff6`.
+Las fuentes utilizadas son IA-REF-005 (MIT OCW ESD.260J, CC BY-NC-SA 4.0) y
+IA-REF-004 (FPP3, 3.ª ed., solo en línea). OpenStax (IA-REF-006) se excluyó de IA-02 por su
+restricción expresa de ingestión en modelos de lenguaje o productos generativos.
 
-**Columnas:** capacidad implementada → fuente candidata → capítulo → sección → ecuación →
-hipótesis → unidades → restricciones → validación independiente → estado.
+**Convención de umbrales:** los cortes 80/95 no son constantes científicas. MIT OCW, lec. 2,
+diapositiva 20, califica las clases ABC como "arbitrary classifications"; por tanto se
+implementan como parámetros configurables (valores por defecto 80/95).
 
-| ID | Capacidad | Fuente candidata | Capítulo | Sección | Ecuación | Hipótesis documentada | Unidades | Restricciones | Validación independiente | Estado |
-|---|---|---|---|---|---|---|---|---|---|---|
-| M-01 | Clasificación ABC por valor | IA-REF-001, IA-REF-002, IA-REF-003 | No consultado | No consultado | No consultado | La contribución al valor total es un proxy válido de criticidad | % y moneda | Sin demanda, criticidad operativa ni horizonte; clasifica filas, no SKU | Pendiente IA-02: dataset distinto y cálculo independiente | Bloqueada por B-01 |
-| M-02 | Umbrales ABC 80/95 | IA-REF-001, IA-REF-002 | No consultado | No consultado | No consultado | Los cortes 80/95 son adecuados para el negocio | % acumulado | Fijos; no calibrados; convención del ítem que cruza el umbral sin definir | Pendiente IA-02: análisis de sensibilidad | Bloqueada por B-01 y B-06 |
-| M-03 | Riesgo de quiebre por P25 | IA-REF-001, IA-REF-002, IA-REF-003 | No consultado | No consultado | No consultado | El cuartil inferior de existencias aproxima riesgo de quiebre | unidades | Sin demanda, lead time, stock de seguridad ni nivel de servicio | Pendiente IA-02: contraste con cálculo de punto de reorden | Bloqueada por B-01, B-03 |
-| M-04 | Sobre-stock por P75 | IA-REF-001, IA-REF-002 | No consultado | No consultado | No consultado | El cuartil superior de existencias indica exceso | unidades | Relativo al conjunto; sin costo de posesión ni cobertura en días | Pendiente IA-02: cobertura y costo | Bloqueada por B-01, B-05 |
-| M-05 | Rotación | IA-REF-001, IA-REF-002 | No consultado | No consultado | No consultado | Las salidas/ventas mensuales representan la rotación | unidades/periodo; veces/periodo | Sin serie temporal ni inventario promedio; ausencia tratada como 0 | Pendiente IA-02: reconstrucción con datos de ventas | Bloqueada por B-01, B-02 |
-| M-06 | Capital inmovilizado | IA-REF-001, IA-REF-002 | No consultado | No consultado | No consultado | Valor alto + rotación baja identifica capital muerto | moneda; veces/periodo | Percentiles del propio conjunto; sin antigüedad ni obsolescencia | Pendiente IA-02: definición de días sin movimiento | Bloqueada por B-01, B-04 |
-| M-07 | Simulación what-if | IA-REF-001, IA-REF-002 | No consultado | No consultado | No consultado | Reducir el valor en x % libera exactamente ese capital | moneda; % | Lineal; sin demanda, elasticidad, costos, nivel de servicio ni tiempo | Pendiente IA-02: modelo económico explícito | Bloqueada por B-01, B-05 |
-| M-08 | Pronóstico de demanda | IA-REF-004 | No consultado | No consultado | No consultado | No implementado | — | Requiere serie temporal y backtesting | Pendiente IA-05 | No implementada |
-| M-09 | Nivel de servicio y stock de seguridad | IA-REF-001, IA-REF-002, IA-REF-003 | No consultado | No consultado | No consultado | No implementado | %; unidades | Requiere demanda, lead time y variabilidad | Pendiente IA-02/IA-05 | No implementada |
-| M-10 | Normalización de códigos | Sin fuente científica asignada; práctica de ingeniería de datos | No aplica | No aplica | No aplica | Un identificador canónico es requisito de identidad del SKU | — | Regla `P/PR` + 3-4 dígitos; colisiones y descartes silenciosos | Pendiente IA-02: auditoría de identificadores | Requiere decisión B-06 |
-| M-11 | Tratamiento de datos faltantes | Sin fuente científica asignada; práctica de calidad de datos | No aplica | No aplica | No aplica | Imputar cantidad 0 no altera el análisis | unidades | Convierte faltantes en agotados; descarta precios inválidos | Pendiente IA-02: conciliación y métricas | Requiere decisión B-05 |
-| M-12 | Persistencia y auditoría | Sin fuente científica asignada; ingeniería de software | No aplica | No aplica | No aplica | El último archivo y resumen son suficientes como estado | — | Sin atomicidad, versión, historial ni concurrencia | Pendiente IA-03 | Requiere decisión B-09 |
+**Taxonomía de categorías:** la limpieza unifica mayúsculas, espacios y acentos, pero no
+aplica un mapa semántico de sinónimos. La consolidación de categorías equivalentes requiere
+una decisión del propietario y no se inventa en IA-02.
 
-## Criterios de cierre de la matriz
+**Otros umbrales:** los cortes de severidad (2 %/5 %) y las referencias descriptivas de stock
+(10/100 unidades) son convenciones configurables, no constantes científicas ni resultados de
+las fuentes consultadas.
 
-Una fila pasa a "Validada" solo si:
+| ID | Capacidad | Fuente y ubicación | Ecuación / regla | Hipótesis | Unidades | Restricciones | Validación independiente | Dictamen |
+|---|---|---|---|---|---|---|---|---|
+| M-01 | Clasificación ABC por valor, agregada por SKU | IA-REF-005, lec. 2, diap. 20–22; lec. 11, diap. 4 | `valor_sku = Σ(cantidad × precio)`; `participacion = valor_sku / Σ valor_sku`; clase A si la participación acumulada previa `< a`; B si `< b`; C en otro caso | El valor de existencias es un proxy económico de impacto; el código canónico identifica el SKU | Moneda; % acumulado | No usa consumo anual ni variabilidad de demanda; los umbrales son convención; los SKU con identidad conflictiva se excluyen y se cuantifican | `tests/test_ia02.py::AbcTests` (un ítem 90 % → A; 50+31+19 → A = 81 %; agregación L1+L2; empates por código) | Válida con restricciones |
+| M-02 | Umbrales ABC 80/95 | IA-REF-005, lec. 2, diap. 20; sin umbral fijo en la fuente | `a` y `b` configurables por entorno o por llamada; validación `0 < a < b ≤ 1` | Los cortes son una convención de negocio, no una ley universal | % | Requieren calibración del propietario; la fuente no prescribe 80/95 | `test_invalid_thresholds_raise`; `test_crossing_item_is_included_in_a` | Válida como convención configurable; no constante científica |
+| M-03 | Riesgo de quiebre por P25 | IA-REF-005, lec. 11, diap. 9–17; lec. 12, diap. 2–6 | `s = xL + kσL`; `SS = kσL`; `CSL = P[xL ≤ s]`; `P2 = 1 − E[US]/Q` | Requiere demanda durante el lead time, error de pronóstico y nivel de servicio o costo de escasez | Unidades; %; moneda | El esquema no contiene `xL`, `σL`, lead time ni nivel de servicio; la heurística P25 se eliminó | `test_only_factual_zero_stock_alerts`; `test_p25_zero_does_not_create_false_break_risk` | Heurística P25 no válida; no determinable en IA-02. Fundamento disponible para IA-05 |
+| M-04 | Sobre-stock por P75 | IA-REF-005, lec. 7, diap. 11–14 y 27; lec. 8, diap. 9; lec. 9, diap. 2–4 | Costo total relevante = orden + posesión (lec. 7, diap. 11 y 14); la fuente no define un umbral de sobre-stock | El exceso requiere cobertura y costo de posesión, no un percentil del propio conjunto | Moneda; unidades; tiempo | El esquema no contiene costo de posesión ni cobertura; la heurística P75 se eliminó | `test_only_factual_zero_stock_alerts` | Heurística P75 no válida; no determinable |
+| M-05 | Rotación | Sin fuente utilizable: OpenStax 6.2 excluida por restricción de IA; MIT y FPP3 no definen rotación | No validada; no se infiere por nombre de columna | No determinable sin ventas del periodo e inventario promedio explícitos | Veces/periodo | Requiere fuente autorizada y datos; se eliminó el supuesto de rotación cero | `test_p25_zero_does_not_create_false_break_risk` (no se emiten alertas de rotación) | No determinable; no implementada |
+| M-06 | Capital inmovilizado | Sin fuente utilizable | No validada; se eliminó la regla P75(valor) ∧ P25(rotación) | Requiere antigüedad, días sin movimiento u obsolescencia | Moneda; tiempo | Sin esos datos el resultado no es determinable | `test_only_factual_zero_stock_alerts` | No válida; no determinable |
+| M-07 | Simulación what-if | IA-REF-005, lec. 7, diap. 13–15 y 27; lec. 12, diap. 4 | `reduccion_valor_existencias = valor_actual × (porcentaje/100)`; `capital_recuperable = reduccion × tasa_recuperacion` | Es un escenario aritmético, no un óptimo económico; la tasa de recuperación debe aportarse | Moneda; % | No modela demanda, elasticidad, costos, nivel de servicio ni obsolescencia; sin tasa, la recuperación efectiva es no determinable | `test_percentage_is_always_percent` (1000: 0,5 % → 5; 1 % → 10; 1,5 % → 15); `test_theoretical_reduction_is_separated_from_effective_capital` (10 % → 100; 40 % → 40); `test_top_n_limits_the_scenario` | Válida con restricciones como escenario aritmético |
+| M-08 | Pronóstico de demanda | IA-REF-004, FPP3 3.ª ed., cap. 5 (toolbox y evaluación), caps. 8–10 y 13; IA-REF-005, lec. 3 | No implementada en IA-02 | Requiere serie temporal y backtesting | — | Fuera del alcance de IA-02; fundamento disponible para IA-05 | No aplica | No implementada; fuera de IA-02 |
+| M-09 | Nivel de servicio y stock de seguridad | IA-REF-005, lec. 11, diap. 9–17 y 20; lec. 12, diap. 2–6 | `SS = kσL`; `s = xL + SS`; `CSL = 1 − P[stockout]`; `P2 = 1 − E[US]/Q` | Requiere demanda, lead time, variabilidad y objetivo de servicio o costo | Unidades; %; moneda | No implementada; no se anticipa IA-05 | No aplica | No implementada; fundamento disponible para IA-05 |
+| M-10 | Normalización de códigos | Sin fuente científica; práctica de ingeniería de datos | Mayúsculas; elimina espacios, guiones y guiones bajos; acepta P/PR/sin prefijo + 3–4 dígitos; conserva la diferencia P001/PR001; inválidos contados; conflictos de nombre excluidos | El formato canónico preserva identidad y evita fusiones silenciosas | — | Regla de ingeniería, no validada científicamente | `DataCleanTests.test_code_normalization_is_non_destructive`; `test_code_conflict_marks_identity_not_determinable` | Válida con restricciones; no científica |
+| M-11 | Tratamiento de datos faltantes | Sin fuente científica; política de calidad de datos | Faltantes e inválidos → `NaN`, sin imputación a cero; valor solo si `cantidad ≥ 0` y `precio > 0`; conteo y conciliación antes/después | La ausencia no equivale a agotado ni a cantidad cero | Unidades; moneda | Política de ingeniería; requiere revisión del propietario | `test_missing_and_negative_quantity_are_not_imputed_to_zero`; `test_valor_total_is_always_recomputed`; `test_exact_duplicates_are_removed_and_counted` | Válida con restricciones |
+| M-12 | Persistencia y auditoría | Sin fuente científica; ingeniería de software | Escritura temporal + `os.replace`; bloqueo de proceso; resumen con SHA-256, fecha UTC y parámetros | Un archivo reemplazado atómicamente no deja estado parcial en el proceso | — | Sin historial ni concurrencia multiproceso; corresponde a IA-03 | `PersistenceTests` (escritura atómica, reemplazo, limpieza de temporales, SHA-256) | Parcial; historial y concurrencia a IA-03 |
+| M-13 | Valoración económica | IA-REF-005, lec. 7, diap. 14 (`v`, `r`); lec. 8, diap. 9 (costos de orden y posesión); sin FIFO/LIFO en la fuente | `valor_total = cantidad × precio`, siempre recalculado | Es una identidad aritmética, no un método de valoración contable | Moneda | No cubre FIFO, LIFO ni costo promedio ponderado; no distingue precio de costo o venta; OpenStax excluida | `test_valor_total_is_always_recomputed` (declarado 9999 → calculado 6) | Válida solo como identidad aritmética; valoración contable no determinable |
 
-1. La fuente está autorizada y consultada (D-01).
-2. Se registran edición, capítulo, sección y ecuación exactos.
-3. La hipótesis, unidades y restricciones están escritas y son coherentes con el código.
-4. Existe una validación independiente reproducible: datos distintos, cálculo o
-   implementación de contraste y tolerancia declarada.
-5. El propietario acepta el dictamen.
+## Evidencia de ejecución
 
-Ninguna fila cumple hoy los cinco criterios.
+- `python -m unittest discover -s tests -v`: 30 pruebas aprobadas.
+- Rendimiento medido: 20 000 filas, ≈2,1 s, pico ≈15 MB, 2 000 SKU y 1 086 alertas
+  factuales.
+- Los rangos de páginas anteriores son diapositivas del PDF oficial de MIT OCW; FPP3 se
+  verificó en línea y no se descargó.
+
+**Seis pilares:** I) correcciones con causa y prueba; II) rendimiento medido; III) SKU
+canónico y módulo de persistencia sin duplicar FactoryTwin; IV) fuentes y ecuaciones citadas;
+V) conciliación y escritura atómica; VI) límite de carga en streaming y acceso pendiente en
+IA-03.

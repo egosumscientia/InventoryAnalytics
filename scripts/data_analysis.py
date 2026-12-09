@@ -1,9 +1,12 @@
-from pathlib import Path
+import matplotlib
 
+matplotlib.use("Agg")  # backend sin GUI para servidores y pruebas
 import matplotlib.pyplot as plt
 import pandas as pd
 
+import config
 from config import REPORTS_PATH
+from scripts import data_clean
 
 
 def analizar_inventario(df: pd.DataFrame) -> None:
@@ -15,8 +18,8 @@ def analizar_inventario(df: pd.DataFrame) -> None:
 
     # --- Análisis de Stock ---
     print("\n--- Análisis de Stock ---")
-    stock_bajo(df, umbral=10)
-    stock_excesivo(df, umbral=100)
+    stock_bajo(df, umbral=config.STOCK_BAJO_UMBRAL)
+    stock_alto(df, umbral=config.STOCK_ALTO_UMBRAL)
     promedio_stock_categoria(df)
     productos_sin_stock(df)
 
@@ -34,57 +37,79 @@ def analizar_inventario(df: pd.DataFrame) -> None:
 
 # ========== FUNCIONES DE ANÁLISIS ==========
 def stock_bajo(df: pd.DataFrame, umbral: int) -> None:
-    bajo = df[df["cantidad"] < umbral][["codigo", "nombre", "cantidad"]]
-    print(f"\nProductos con menos de {umbral} unidades (stock bajo):")
+    cantidades = pd.to_numeric(df["cantidad"], errors="coerce")
+    bajo = df[cantidades.notna() & (cantidades < umbral)][
+        ["codigo", "nombre", "cantidad"]
+    ]
+    print(f"\nProductos con menos de {umbral} unidades (referencia descriptiva):")
     print(bajo.to_string(index=False))
 
 
-def stock_excesivo(df: pd.DataFrame, umbral: int) -> None:
-    excesivo = df[df["cantidad"] > umbral][["codigo", "nombre", "cantidad"]]
-    print(f"\nProductos con más de {umbral} unidades (stock excesivo):")
-    print(excesivo.to_string(index=False))
+def stock_alto(df: pd.DataFrame, umbral: int) -> None:
+    """
+    Referencia descriptiva por unidades. No clasifica sobre-stock: para eso se requieren
+    cobertura en días y costo de posesión.
+    """
+    cantidades = pd.to_numeric(df["cantidad"], errors="coerce")
+    alto = df[cantidades.notna() & (cantidades > umbral)][
+        ["codigo", "nombre", "cantidad"]
+    ]
+    print(f"\nProductos con más de {umbral} unidades (referencia descriptiva):")
+    print(alto.to_string(index=False))
 
 
 def promedio_stock_categoria(df: pd.DataFrame) -> None:
-    promedio = df.groupby("categoria")["cantidad"].mean().round(1)
+    cantidades = pd.to_numeric(df["cantidad"], errors="coerce")
+    promedio = df.assign(_cantidad=cantidades).groupby("categoria")["_cantidad"].mean().round(1)
     print("\nPromedio de unidades por categoría:")
     print(promedio.to_string())
 
 
 def productos_sin_stock(df: pd.DataFrame) -> None:
-    sin_stock = df[df["cantidad"] == 0][["codigo", "nombre"]]
+    cantidades = pd.to_numeric(df["cantidad"], errors="coerce")
+    sin_stock = df[cantidades.notna() & (cantidades == 0)][["codigo", "nombre"]]
     if not sin_stock.empty:
-        print("\n¡ALERTA! Productos agotados:")
+        print("\nProductos agotados (cantidad registrada igual a 0):")
         print(sin_stock.to_string(index=False))
     else:
         print("\nNo hay productos agotados en el inventario.")
 
 
 def valor_total_categoria(df: pd.DataFrame) -> None:
-    if "valor_total" not in df.columns:
-        df["valor_total"] = df["cantidad"] * df["precio"]
-    total = df.groupby("categoria")["valor_total"].sum()
+    cantidades = pd.to_numeric(df["cantidad"], errors="coerce")
+    precios = pd.to_numeric(df["precio"], errors="coerce")
+    valor = (cantidades * precios).where(
+        cantidades.notna() & precios.notna() & (cantidades >= 0) & (precios > 0)
+    )
+    total = valor.groupby(df["categoria"]).sum()
     print("\nValor total del inventario por categoría:")
     print(total.to_string())
 
 
 def productos_mas_costosos(df: pd.DataFrame, n: int) -> None:
-    costosos = df.nlargest(n, "precio")[["codigo", "nombre", "precio"]]
+    precios = pd.to_numeric(df["precio"], errors="coerce")
+    validos = df[precios.notna() & (precios > 0)].copy()
+    validos["_precio"] = precios[validos.index]
+    costosos = validos.nlargest(n, "_precio")[["codigo", "nombre", "_precio"]]
+    costosos = costosos.rename(columns={"_precio": "precio"})
     print(f"\nTop {n} productos más costosos:")
     print(costosos.to_string(index=False))
 
 
 def valor_min_max(df: pd.DataFrame) -> None:
-    # Evita fallar cuando no hay datos válidos tras la limpieza
-    if df.empty:
+    precios = pd.to_numeric(df["precio"], errors="coerce")
+    validos = df[precios.notna() & (precios > 0)]
+    if validos.empty:
         print("\nProducto más económico:")
         print("Sin datos disponibles")
         print("\nProducto más costoso:")
         print("Sin datos disponibles")
         return
 
-    min_valor = df.loc[df["precio"].idxmin()][["codigo", "nombre", "precio"]]
-    max_valor = df.loc[df["precio"].idxmax()][["codigo", "nombre", "precio"]]
+    idx_min = precios[validos.index].idxmin()
+    idx_max = precios[validos.index].idxmax()
+    min_valor = df.loc[idx_min][["codigo", "nombre", "precio"]]
+    max_valor = df.loc[idx_max][["codigo", "nombre", "precio"]]
     print("\nProducto más económico:")
     print(min_valor.to_string())
     print("\nProducto más costoso:")
@@ -178,34 +203,52 @@ def grafico_valor_categoria(df: pd.DataFrame) -> None:
     plt.figure(figsize=(12, 7), dpi=120)
 
     df = df.copy()
-    df["precio"] = pd.to_numeric(df["precio"], errors="coerce").fillna(0)
-    df["cantidad"] = pd.to_numeric(df["cantidad"], errors="coerce").fillna(0)
-    df["valor_total"] = df["cantidad"] * df["precio"]
-
-    categorias_validas = {
-        "Ferretería",
-        "Electricidad",
-        "Herramientas",
-        "Jardinería",
-        "Pintura",
-        "Electrónica",
-        "Construcción",
-        "Fontanería",
-    }
-
-    df["categoria"] = (
-        df["categoria"]
-        .astype(str)
-        .str.strip()
-        .apply(lambda x: x if x in categorias_validas else "Otros")
+    df["precio"] = pd.to_numeric(df["precio"], errors="coerce")
+    df["cantidad"] = pd.to_numeric(df["cantidad"], errors="coerce")
+    df["valor_total"] = (df["cantidad"] * df["precio"]).where(
+        df["cantidad"].notna()
+        & df["precio"].notna()
+        & (df["cantidad"] >= 0)
+        & (df["precio"] > 0)
     )
 
-    datos = (
-        df.groupby("categoria")["valor_total"]
-        .sum()
-        .sort_values()
-        .loc[lambda x: x > 0]
+    pares = df["categoria"].map(data_clean.normalizar_categoria)
+    df["_categoria_clave"] = [item[1] for item in pares]
+    df["_categoria_etiqueta"] = [item[0] for item in pares]
+
+    resumen = (
+        df.dropna(subset=["valor_total"])
+        .groupby("_categoria_clave")
+        .agg(
+            valor_total=("valor_total", "sum"),
+            etiqueta=("_categoria_etiqueta", lambda s: s.mode().iloc[0]),
+        )
+        .sort_values("valor_total", ascending=False)
     )
+    resumen = resumen[resumen["valor_total"] > 0]
+    if resumen.empty:
+        print("No hay valores determinables para graficar por categoría.")
+        plt.close()
+        return
+
+    top = resumen.head(config.TOP_CATEGORIAS_GRAFICO).copy()
+    resto = resumen.iloc[config.TOP_CATEGORIAS_GRAFICO:]
+    if not resto.empty:
+        valor_resto = float(resto["valor_total"].sum())
+        existente = top.index[top["etiqueta"] == config.CATEGORIA_OTROS]
+        if len(existente) > 0:
+            top.loc[existente[0], "valor_total"] += valor_resto
+        else:
+            otros = pd.DataFrame(
+                {
+                    "valor_total": [valor_resto],
+                    "etiqueta": [config.CATEGORIA_OTROS],
+                },
+                index=["__otros__"],
+            )
+            top = pd.concat([top, otros])
+
+    datos = top.set_index("etiqueta")["valor_total"].sort_values()
 
     ax = datos.plot(
         kind="barh",

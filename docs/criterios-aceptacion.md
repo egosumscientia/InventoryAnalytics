@@ -3,7 +3,10 @@
 Cada criterio debe poder verificarse con un artefacto, un comando o una revisión binaria.
 "No aplica" no es un resultado aceptable.
 
-## 1. Criterios generales
+## 1. Criterios generales de IA-01
+
+Estos criterios aplican a la etapa documental IA-01. IA-02 autoriza cambios de código
+focalizados y se rige por la sección 3.
 
 | ID | Criterio | Verificación |
 |---|---|---|
@@ -36,19 +39,21 @@ sincronizado con `origin/main`.
 
 ## 3. IA-02 — Validación y corrección científica
 
-| ID | Criterio verificable |
-|---|---|
-| IA02-01 | Cada capacidad de la matriz tiene dictamen: válida, válida con restricciones o no válida |
-| IA02-02 | Cada dictamen cita edición, capítulo, sección y ecuación de una fuente autorizada |
-| IA02-03 | Hipótesis, unidades y restricciones están escritas y coinciden con el código |
-| IA02-04 | Existe validación independiente reproducible con dataset, cálculo y tolerancia declarados |
-| IA02-05 | Se cubren casos límite: ABC con un solo ítem, total cero, P25 = 0, porcentaje 0,5/1/1,5, códigos sin prefijo, colisiones, faltantes y negativos |
-| IA02-06 | Se concilian registros y valor antes/después de la limpieza; toda pérdida está cuantificada |
-| IA02-07 | Cada corrección de código propuesta tiene autorización, prueba de regresión y diff mínimo |
-| IA02-08 | No se introduce una fuente no autorizada ni contenido protegido |
-| IA02-09 | El propietario acepta el dictamen y el plan de correcciones |
+| ID | Criterio verificable | Estado IA-02 |
+|---|---|---|
+| IA02-01 | Cada capacidad de la matriz tiene dictamen: válida, válida con restricciones o no válida | Cumplido: 13 capacidades con dictamen |
+| IA02-02 | Cada dictamen cita edición, capítulo, sección y ecuación de una fuente autorizada | Cumplido con restricciones: métodos científicos citados; reglas de ingeniería declaradas sin fuente |
+| IA02-03 | Hipótesis, unidades y restricciones están escritas y coinciden con el código | Cumplido: matriz y pruebas |
+| IA02-04 | Existe validación independiente reproducible con dataset, cálculo y tolerancia declarados | Cumplido: `tests/test_ia02.py` con cálculos manuales y tolerancia exacta |
+| IA02-05 | Se cubren casos límite: ABC con un solo ítem, total cero, P25 = 0, porcentaje 0,5/1/1,5, códigos sin prefijo, colisiones, faltantes y negativos | Cumplido: 30 pruebas |
+| IA02-06 | Se concilian registros y valor antes/después de la limpieza; toda pérdida está cuantificada | Cumplido: `cleaning_report` y pruebas de conciliación |
+| IA02-07 | Cada corrección de código propuesta tiene autorización, prueba de regresión y diff mínimo | Cumplido: autorización IA-02 y pruebas focalizadas |
+| IA02-08 | No se introduce una fuente no autorizada ni contenido protegido | Cumplido: solo IA-REF-004/005; OpenStax excluida |
+| IA02-09 | El propietario acepta el dictamen y el plan de correcciones | Pendiente de aceptación formal |
 
 **Regla:** sin D-01 a D-06, D-09 y D-11 y la autorización única de IA-02, no se inicia IA-02.
+IA-02 fue autorizada el 2026-12-09; D-02 a D-06 se resolvieron en su alcance y D-01, D-09 y
+D-11 quedaron parciales según el registro de decisiones.
 
 ## 4. IA-03 — Preparación arquitectónica
 

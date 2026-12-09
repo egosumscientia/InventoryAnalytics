@@ -32,4 +32,5 @@ registrar, sin ambigüedad, qué está autorizado, qué se ha consultado y qué 
 IA-REF-006 están verificadas y autorizadas; IA-REF-001, IA-REF-002 e IA-REF-003 siguen
 pendientes de adquisición. Hay 11 documentos locales (8 PDF de MIT OCW y 3 secciones HTML de
 OpenStax) en `documentos/`, excluidos de Git por licencia no comercial. IA-REF-004 solo está
-disponible en línea, sin copia local. La matriz de trazabilidad permanece pendiente de IA-02.
+disponible en línea, sin copia local. La matriz fue actualizada por IA-02 con dictámenes y
+evidencia; OpenStax quedó excluida de IA-02 por su restricción de ingestión en IA.
