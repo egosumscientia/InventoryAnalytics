@@ -30,10 +30,11 @@ from scripts import business_analysis, data_clean
 
 
 def scope(locations=None):
+    location_ids = None if locations is None else tuple(locations)
     return InventoryScope(
         tenant_id="tenant-demo",
         plant_id="plant-demo",
-        location_ids=tuple(locations) if locations else None,
+        location_ids=location_ids,
     )
 
 
@@ -109,6 +110,45 @@ class DecouplingTests(unittest.TestCase):
         self.assertEqual([r.ubicacion for r in clean.records], ["L1"])
         self.assertEqual(clean.report.registros_fuera_alcance, 1)
         self.assertEqual(len(clean_inventory(ds).records), 1)
+
+
+class ScopeIsolationTests(unittest.TestCase):
+    def test_none_means_all_authorized_locations(self):
+        s = scope(None)
+        self.assertIsNone(s.location_ids)
+        self.assertTrue(s.includes_location("L1"))
+        self.assertTrue(s.includes_location("L2"))
+
+    def test_empty_tuple_means_no_locations(self):
+        s = scope([])
+        self.assertEqual(s.location_ids, ())
+        self.assertFalse(s.includes_location("L1"))
+
+    def test_non_empty_collection_is_exclusive(self):
+        s = scope(["L1"])
+        self.assertEqual(s.location_ids, ("L1",))
+        self.assertTrue(s.includes_location("L1"))
+        self.assertFalse(s.includes_location("L2"))
+
+    def test_duplicates_are_removed_and_order_preserved(self):
+        s = InventoryScope("t", "p", ("L2", "L1", "L2"))
+        self.assertEqual(s.location_ids, ("L2", "L1"))
+
+    def test_invalid_location_identifiers_are_rejected(self):
+        invalidos = [("",), ("  ",), (None,), (1,), "L1", 123]
+        for value in invalidos:
+            with self.assertRaises(CoreError) as ctx:
+                InventoryScope("t", "p", value)
+            self.assertEqual(ctx.exception.code, CoreErrorCode.INVALID_SCOPE)
+
+    def test_empty_scope_does_not_broaden_to_all_locations(self):
+        ds = dataset(
+            [record("SKU-1", ubicacion="L1", cantidad=10)], locations=[]
+        )
+        clean = clean_inventory(ds)
+        self.assertEqual(clean.records, ())
+        self.assertEqual(clean.report.registros_fuera_alcance, 1)
+        self.assertEqual(clean.completeness.status, AnalysisStatus.NOT_DETERMINABLE)
 
 
 class ResidualTests(unittest.TestCase):

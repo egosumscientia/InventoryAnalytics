@@ -22,7 +22,7 @@ las líneas antiguas se conservan como evidencia histórica.
 | H-09 | Simulación económica lineal y ambigua en el porcentaje | Alta | Corregido: porcentaje único y separación teórica/efectiva |
 | H-10 | Umbrales fijos y dispersos, no configurables | Media | Corregido: configuración centralizada |
 | H-11 | Persistencia no atómica, sin historial, auditoría ni concurrencia | Alta | Parcial: atomicidad y bloqueo; historial a IA-03 |
-| H-12 | Ausencia total de pruebas automatizadas | Alta | Corregido: 47 pruebas |
+| H-12 | Ausencia total de pruebas automatizadas | Alta | Corregido: 53 pruebas |
 | H-13 | Superficie de carga y exposición sin autenticación | Media | Parcial: límite en streaming; acceso a IA-03 |
 | H-14 | Dependencias web sin versión fijada | Media | Corregido: versiones fijadas |
 | H-15 | Taxonomía de categorías no canónica | Media | Parcial: clave normalizada; sin mapa semántico de sinónimos |
@@ -343,7 +343,7 @@ ausencia de pruebas (H-12).
 
 La implementación corrige el núcleo analítico y documenta sus límites científicos en la
 [matriz de trazabilidad](biblioteca-cientifica/matriz-trazabilidad.md). Evidencia ejecutable:
-`tests/test_ia02.py` y `tests/test_ia03.py`, 47 pruebas aprobadas. La lógica científica se
+`tests/test_ia02.py` y `tests/test_ia03.py`, 53 pruebas aprobadas. La lógica científica se
 movió a `inventory_core` con contratos v1.0.0; 20 000 filas se procesan en ≈0,8–0,9 s, con pico de ≈18–22 MB. Permanecen fuera del núcleo la autenticación, el
 historial, la concurrencia multiproceso y la versión del dataset. No se implementaron
 pronóstico, EOQ ni stock de seguridad: son materia de IA-05 y no se anticipan aquí.

@@ -4,7 +4,7 @@
 **Línea base:** `e1605f134e2350b664368c91b980eeaf2c417d39`
 **Fecha de formulación:** 2026-12-09
 **Estado global:** IA-01 cerrada; IA-02 aceptada; IA-03 ejecutada el 2026-12-09 sobre
-`953b3d6` con 47 pruebas aprobadas; IA-04 no iniciada.
+`953b3d6` con 53 pruebas aprobadas; IA-04 no iniciada.
 
 ## 1. Propósito
 

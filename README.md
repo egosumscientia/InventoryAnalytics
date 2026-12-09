@@ -34,9 +34,11 @@ result = classify_abc(clean_inventory(dataset))
 
 Contratos v1.0.0: `InventoryScope`, `InventoryDataset`, `AnalysisParameters`,
 `AnalysisStatus` (`complete`/`partial`/`not_determinable`), `Completeness` y errores
-`CoreError` tipados. Todo resultado incluye `status` y `completeness`; una agregación con
-registros excluidos nunca se presenta como completa. FactoryTwin aporta `tenant_id`,
-`plant_id`, propiedad de datos, seguridad, persistencia y F15; el núcleo no los duplica.
+`CoreError` tipados. En `InventoryScope`, `location_ids=None` significa todas las ubicaciones
+autorizadas, `()` ninguna y una colección no vacía solo esas ubicaciones. Todo resultado
+incluye `status` y `completeness`; una agregación con registros excluidos nunca se presenta
+como completa. FactoryTwin aporta `tenant_id`, `plant_id`, propiedad de datos, seguridad,
+persistencia y F15; el núcleo no los duplica.
 
 ## Configurable paths
 - Datos: `INVENTORY_DATA_PATH` (default `data/`).
@@ -65,6 +67,6 @@ registros excluidos nunca se presenta como completa. FactoryTwin aporta `tenant_
 - What-if preview en el dashboard usa datos cargados (no modifica archivos ni requiere endpoint nuevo).
 - Valor agotado (%) = suma del valor de alertas `AGOTADO` únicas / valor total * 100, calculado en el front.
 - No se estiman riesgo de quiebre, sobre-stock, rotación ni capital inmovilizado sin demanda, lead time, nivel de servicio, costo de posesión, ventas e inventario promedio, o antigüedad, según corresponda. La API declara esos resultados en `no_determinable`.
-- Pruebas: `python -m unittest discover -s tests -v` (47 pruebas).
+- Pruebas: `python -m unittest discover -s tests -v` (53 pruebas).
 - Si `status` es `partial` o `not_determinable`, la API y el dashboard muestran la cobertura y
   los motivos; no se debe interpretar como un agregado completo.

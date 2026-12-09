@@ -23,7 +23,10 @@ variables de entorno. La prueba `test_core_has_no_infrastructure_imports` lo ver
 ## 2. Contratos
 
 - `InventoryScope(tenant_id, plant_id, location_ids)`: ámbito industrial explícito; el
-  núcleo no lo infiere. `location_ids=None` significa todas las ubicaciones del ámbito.
+  núcleo no lo infiere. `None` = todas las ubicaciones previamente autorizadas; `()` =
+  ninguna; colección no vacía = exclusivamente esas ubicaciones. Los identificadores no
+  string o vacíos se rechazan con `INVALID_SCOPE`; los duplicados se eliminan preservando
+  el orden.
 - `InventoryDataset(contract_version, scope, records)`: entrada inmutable; una versión
   distinta produce `CoreErrorCode.INVALID_CONTRACT_VERSION`.
 - `InventoryRecord`: código, nombre, categoría, ubicación, cantidad, precio y valor
@@ -50,7 +53,10 @@ variables de entorno. La prueba `test_core_has_no_infrastructure_imports` lo ver
 3. **Agotamiento:** se calcula sobre existencias consolidadas con ámbito explícito.
    `StockScope.SKU` suma todas las ubicaciones del ámbito; `StockScope.SKU_LOCATION` evalúa
    cada código-ubicación. Una cantidad faltante o negativa hace el estado no determinable; no
-   se emite riesgo de quiebre sin demanda, lead time y nivel de servicio.
+   se emite riesgo de quiebre sin demanda, lead time y nivel de servicio. Un ámbito `()` no
+   se convierte en "todas las ubicaciones": excluye todos los registros y produce
+   `not_determinable`; la prueba `test_empty_scope_does_not_broaden_to_all_locations` lo
+   verifica.
 
 ## 4. Frontera con FactoryTwin
 
@@ -79,7 +85,7 @@ modificó ni se importó código de FactoryTwin.
 
 ## 6. Validación y límites
 
-- 47 pruebas aprobadas: independencia, contratos, errores tipados, equivalencia adaptador →
+- 53 pruebas aprobadas: independencia, contratos, errores tipados, equivalencia adaptador →
   núcleo, residuos y rendimiento.
 - Rendimiento medido: 20 000 filas en ≈0,8–0,9 s de cómputo, pico ≈18–22 MB.
 - Limitaciones: no hay contrato ni acceso aprobado de FactoryTwin (D-07/B-07); no hay dataset

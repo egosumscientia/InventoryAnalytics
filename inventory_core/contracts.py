@@ -61,7 +61,13 @@ class CoreError(Exception):
 
 @dataclass(frozen=True)
 class InventoryScope:
-    """Ámbito industrial explícito. No se infiere del contenido de los registros."""
+    """
+    Ámbito industrial explícito. No se infiere del contenido de los registros.
+
+    - ``location_ids=None``: todas las ubicaciones previamente autorizadas.
+    - ``location_ids=()``: ninguna ubicación.
+    - Colección no vacía: exclusivamente las ubicaciones indicadas.
+    """
 
     tenant_id: str
     plant_id: str
@@ -74,15 +80,39 @@ class InventoryScope:
             raise CoreError(CoreErrorCode.INVALID_SCOPE, "plant_id es obligatorio.")
         object.__setattr__(self, "tenant_id", self.tenant_id.strip())
         object.__setattr__(self, "plant_id", self.plant_id.strip())
-        if self.location_ids is not None:
-            ubicaciones = tuple(
-                dict.fromkeys(
-                    str(x).strip() for x in self.location_ids if str(x).strip()
-                )
+
+        if self.location_ids is None:
+            return
+        if not isinstance(self.location_ids, (tuple, list, set, frozenset)):
+            raise CoreError(
+                CoreErrorCode.INVALID_SCOPE,
+                "location_ids debe ser None o una colección de identificadores.",
             )
-            object.__setattr__(self, "location_ids", ubicaciones or None)
+        ubicaciones = []
+        vistas = set()
+        for raw in self.location_ids:
+            if not isinstance(raw, str):
+                raise CoreError(
+                    CoreErrorCode.INVALID_SCOPE,
+                    f"Identificador de ubicación inválido: {raw!r}.",
+                )
+            limpio = raw.strip()
+            if not limpio:
+                raise CoreError(
+                    CoreErrorCode.INVALID_SCOPE,
+                    "Los identificadores de ubicación no pueden estar vacíos.",
+                )
+            if limpio not in vistas:
+                vistas.add(limpio)
+                ubicaciones.append(limpio)
+        object.__setattr__(self, "location_ids", tuple(ubicaciones))
 
     def includes_location(self, location: str) -> bool:
+        if not isinstance(location, str):
+            raise CoreError(
+                CoreErrorCode.INVALID_SCOPE,
+                f"Ubicación inválida: {location!r}.",
+            )
         if self.location_ids is None:
             return True
         return location.strip() in self.location_ids
