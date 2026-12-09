@@ -140,13 +140,15 @@ OpenStax (IA-REF-006) quedó excluida por su restricción de ingestión en IA.
 | M-07 Simulación what-if | MIT lec. 7, diap. 13–15 y 27; lec. 12, diap. 4 | Válida solo como escenario aritmético; separa reducción teórica del valor y recuperación efectiva, que requiere tasa explícita. |
 | M-08 Pronóstico de demanda | FPP3 3.ª ed., cap. 5, 8–10 y 13; MIT lec. 3 | No implementado en IA-02; fundamento disponible para IA-05. |
 | M-09 Nivel de servicio y stock de seguridad | MIT lec. 11, diap. 9–17 y 20; lec. 12, diap. 2–6 | No implementado en IA-02; fundamento disponible para IA-05. |
-| M-10 Normalización de códigos | Sin fuente científica; práctica de ingeniería | Implementada con regla determinista y pruebas; no es una validación científica. |
-| M-11 Tratamiento de datos faltantes | Sin fuente científica; calidad de datos | Implementado con NaN explícito, conteo y conciliación. |
-| M-12 Persistencia y auditoría | Sin fuente científica; ingeniería de software | Parcial: atomicidad y procedencia; historial y concurrencia a IA-03. |
+| M-10 Normalización de códigos | Sin fuente científica; práctica de ingeniería | IA-03: acepta cualquier código no vacío, preserva identidad y detecta conflictos; no es una validación científica. |
+| M-11 Tratamiento de datos faltantes | Sin fuente científica; calidad de datos | IA-03: NaN explícito, conciliación y `status=partial` cuando hay exclusiones. |
+| M-12 Persistencia y auditoría | Sin fuente científica; ingeniería de software | IA-03: el núcleo no persiste; atomicidad/procedencia en el adaptador; historial y concurrencia en FactoryTwin. |
 
 **IA-02:** se usaron IA-REF-005 (MIT OCW) e IA-REF-004 (FPP3 en línea). OpenStax
 (IA-REF-006) no se usó porque su aviso prohíbe la ingestión en modelos de lenguaje o
-productos generativos sin permiso escrito.
+productos generativos sin permiso escrito. IA-03 movió los algoritmos validados a
+`inventory_core` sin cambios matemáticos; añadió el estado factual de existencias por ámbito
+(M-14) y contratos v1.0.0.
 
 **Brecha de valoración económica:** las fuentes utilizables no cubren FIFO, LIFO ni costo
 promedio ponderado; OpenStax, que solo menciona costo o mercado, está excluida de IA-02. Se

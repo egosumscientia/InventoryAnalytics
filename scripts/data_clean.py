@@ -1,105 +1,115 @@
-import re
-import unicodedata
-from typing import Optional, Tuple
+"""Adaptador de laboratorio entre pandas y el núcleo puro.
+
+La limpieza científica vive en `inventory_core`; este módulo solo convierte formatos y
+conserva la interfaz existente para la aplicación web.
+"""
+
+from typing import List
 
 import pandas as pd
 
-from config import (
-    CATEGORIA_SIN_DEFINIR,
-    NOMBRE_SIN_DEFINIR,
-    UBICACION_SIN_DEFINIR,
+import config
+from inventory_core import (
+    CONTRACT_VERSION,
+    AnalysisParameters,
+    CleanInventory,
+    InventoryDataset,
+    InventoryRecord,
+    InventoryScope,
+    clean_inventory,
+    to_primitive,
 )
+from inventory_core.core import canonical_sku, normalize_category
 
-CODIGO_PATTERN = re.compile(r"^(?:P|PR)?\d{3,4}$")
-_CODIGO_LIMPIEZA = re.compile(r"[\s\-_]+")
+_CLEAN_COLUMNS = [
+    "codigo",
+    "codigo_original",
+    "nombre",
+    "categoria",
+    "categoria_normalizada",
+    "ubicacion",
+    "cantidad",
+    "precio",
+    "valor_total",
+    "valor_determinable",
+    "identidad_sku_valida",
+    "duplicado_clave",
+]
+
+# Alias de compatibilidad con llamadas de IA-02.
+normalizar_codigo = canonical_sku
+normalizar_categoria = normalize_category
 
 
-def _texto_llano(value: object) -> str:
-    """Devuelve una clave sin acentos, en minúsculas y con espacios colapsados."""
-    texto = unicodedata.normalize("NFKD", str(value))
-    texto = texto.encode("ascii", "ignore").decode("ascii")
-    return re.sub(r"\s+", " ", texto).strip().casefold()
-
-
-def normalizar_codigo(value: object) -> Optional[str]:
-    """
-    Normaliza el formato del código sin fusionar prefijos distintos.
-
-    - Acepta P + 3-4 dígitos, PR + 3-4 dígitos, o 3-4 dígitos sin prefijo.
-    - Elimina espacios, guiones y guiones bajos.
-    - Conserva la diferencia entre P001 y PR001.
-    - Devuelve None si el código no cumple el formato canónico.
-    """
-    if pd.isna(value):
+def _optional(value: object) -> object:
+    if value is None:
         return None
-    if isinstance(value, float) and value.is_integer():
-        value = int(value)
-    codigo = _CODIGO_LIMPIEZA.sub("", str(value).strip().upper())
-    if not codigo or not CODIGO_PATTERN.fullmatch(codigo):
-        return None
-    return codigo
+    try:
+        if pd.isna(value):
+            return None
+    except (TypeError, ValueError):
+        pass
+    return value
 
 
-def normalizar_categoria(value: object) -> Tuple[str, str]:
-    """Devuelve (etiqueta legible, clave normalizada para comparar)."""
-    if pd.isna(value):
-        etiqueta = CATEGORIA_SIN_DEFINIR
-    else:
-        etiqueta = re.sub(r"\s+", " ", str(value).strip())
-        if not etiqueta or etiqueta.casefold() in {"nan", "<na>", "none"}:
-            etiqueta = CATEGORIA_SIN_DEFINIR
-    return etiqueta, _texto_llano(etiqueta)
+def _records_from_dataframe(df: pd.DataFrame) -> List[InventoryRecord]:
+    records: List[InventoryRecord] = []
+    for row in df.to_dict(orient="records"):
+        codigo = _optional(row.get("codigo"))
+        nombre = _optional(row.get("nombre"))
+        categoria = _optional(row.get("categoria"))
+        ubicacion = _optional(row.get("ubicacion"))
+        records.append(
+            InventoryRecord(
+                codigo="" if codigo is None else str(codigo),
+                nombre="" if nombre is None else str(nombre),
+                categoria="" if categoria is None else str(categoria),
+                ubicacion="" if ubicacion is None else str(ubicacion),
+                cantidad=_optional(row.get("cantidad")),
+                precio=_optional(row.get("precio")),
+                valor_total=_optional(row.get("valor_total")),
+            )
+        )
+    return records
 
 
-def _etiqueta_texto(serie: pd.Series, default: str) -> pd.Series:
-    vacios = serie.isna() | serie.astype(str).str.strip().isin(["", "nan", "<NA>", "None"])
-    etiquetas = serie.astype(str).str.strip()
-    etiquetas = etiquetas.mask(etiquetas.str.casefold().isin({"nan", "<na>", "none"}), default)
-    etiquetas = etiquetas.mask(vacios, default)
-    return etiquetas
+def _parameters() -> AnalysisParameters:
+    return AnalysisParameters(
+        abc_a_threshold=config.ABC_A_THRESHOLD,
+        abc_b_threshold=config.ABC_B_THRESHOLD,
+        severity_high=config.SEVERIDAD_ALTA,
+        severity_medium=config.SEVERIDAD_MEDIA,
+    )
 
 
-def _faltantes(serie: pd.Series) -> pd.Series:
-    return serie.isna() | serie.astype(str).str.strip().isin(["", "nan", "<NA>", "None"])
+def _to_dataframe(clean: CleanInventory) -> pd.DataFrame:
+    filas = [
+        {
+            "codigo": r.codigo,
+            "codigo_original": r.codigo_original,
+            "nombre": r.nombre,
+            "categoria": r.categoria,
+            "categoria_normalizada": r.categoria_normalizada,
+            "ubicacion": r.ubicacion,
+            "cantidad": r.cantidad,
+            "precio": r.precio,
+            "valor_total": r.valor_total,
+            "valor_determinable": r.valor_determinable,
+            "identidad_sku_valida": r.identidad_sku_valida,
+            "duplicado_clave": r.duplicado_clave,
+        }
+        for r in clean.records
+    ]
+    frame = pd.DataFrame(filas, columns=_CLEAN_COLUMNS)
+    frame.attrs["clean_inventory"] = clean
+    frame.attrs["cleaning_report"] = to_primitive(clean.report)
+    return frame
 
 
 def data_clean(df: pd.DataFrame) -> pd.DataFrame:
-    """
-    Limpieza no destructiva con reporte cuantificado.
-
-    Política:
-    - Solo se descartan filas sin código canónico o duplicados exactos; ambos se cuentan.
-    - Cantidades y precios faltantes/inválidos se conservan como NaN y se declaran no
-      determinables para valoración; no se imputan a cero.
-    - Las cantidades negativas se conservan y se excluyen de la valoración.
-    - valor_total siempre se recalcula como cantidad × precio.
-    """
+    """Limpieza de laboratorio; delega en el núcleo y mantiene el contrato de DataFrame."""
     if not isinstance(df, pd.DataFrame):
         raise TypeError("data_clean espera un pandas.DataFrame.")
-
-    report = {
-        "filas_entrada": int(len(df)),
-        "codigos_invalidos": 0,
-        "duplicados_exactos": 0,
-        "filas_salida": 0,
-        "codigos_con_conflicto": 0,
-        "registros_conflicto_identidad": 0,
-        "registros_duplicado_clave": 0,
-        "categorias_faltantes": 0,
-        "nombres_faltantes": 0,
-        "ubicaciones_faltantes": 0,
-        "cantidades_faltantes": 0,
-        "cantidades_invalidas": 0,
-        "cantidades_negativas": 0,
-        "precios_faltantes": 0,
-        "precios_invalidos": 0,
-        "precios_no_positivos": 0,
-        "valor_total_declarado": None,
-        "valor_total_recalculado": 0.0,
-        "valor_no_determinable_registros": 0,
-        "conciliacion_filas": False,
-        "conciliacion_valor": False,
-    }
 
     required_cols = {"codigo", "nombre", "categoria", "ubicacion", "cantidad", "precio"}
     missing = required_cols - set(df.columns)
@@ -107,121 +117,37 @@ def data_clean(df: pd.DataFrame) -> pd.DataFrame:
         cols = ", ".join(sorted(missing))
         raise ValueError(f"Faltan columnas requeridas: {cols}.")
 
-    work = df.copy()
-    work["codigo_original"] = work["codigo"].astype(str).str.strip()
-
-    # Códigos: normalización no destructiva y descarte contabilizado.
-    work["codigo"] = work["codigo"].map(normalizar_codigo)
-    report["codigos_invalidos"] = int(work["codigo"].isna().sum())
-    work = work.dropna(subset=["codigo"]).copy()
-
-    # Categorías: no se eliminan; los vacíos se identifican explícitamente.
-    report["categorias_faltantes"] = int(_faltantes(work["categoria"]).sum())
-    categorias = work["categoria"].map(normalizar_categoria)
-    work["categoria"] = [item[0] for item in categorias]
-    work["categoria_normalizada"] = [item[1] for item in categorias]
-    # Una sola etiqueta legible por clave normalizada, para que ABC, alertas, what-if y
-    # gráficos agrupen igual.
-    etiquetas = (
-        work.drop_duplicates("categoria_normalizada")
-        .set_index("categoria_normalizada")["categoria"]
+    dataset = InventoryDataset(
+        contract_version=CONTRACT_VERSION,
+        scope=InventoryScope(
+            tenant_id=config.LAB_TENANT_ID,
+            plant_id=config.LAB_PLANT_ID,
+        ),
+        records=tuple(_records_from_dataframe(df)),
     )
-    work["categoria"] = work["categoria_normalizada"].map(etiquetas)
-
-    # Textos: se conservan; los vacíos se etiquetan y se cuentan.
-    report["nombres_faltantes"] = int(_faltantes(work["nombre"]).sum())
-    report["ubicaciones_faltantes"] = int(_faltantes(work["ubicacion"]).sum())
-    work["nombre"] = _etiqueta_texto(work["nombre"], NOMBRE_SIN_DEFINIR)
-    work["ubicacion"] = _etiqueta_texto(work["ubicacion"], UBICACION_SIN_DEFINIR)
-
-    # Numéricos: NaN explícito, nunca cero por imputación.
-    cantidad_raw = work["cantidad"]
-    precio_raw = work["precio"]
-    work["cantidad"] = pd.to_numeric(cantidad_raw, errors="coerce")
-    work["precio"] = pd.to_numeric(precio_raw, errors="coerce")
-
-    faltante_cantidad = _faltantes(cantidad_raw)
-    faltante_precio = _faltantes(precio_raw)
-    report["cantidades_faltantes"] = int(faltante_cantidad.sum())
-    report["cantidades_invalidas"] = int((~faltante_cantidad & work["cantidad"].isna()).sum())
-    report["cantidades_negativas"] = int((work["cantidad"] < 0).sum())
-    report["precios_faltantes"] = int(faltante_precio.sum())
-    report["precios_invalidos"] = int((~faltante_precio & work["precio"].isna()).sum())
-    report["precios_no_positivos"] = int((work["precio"] <= 0).sum())
-
-    valor_determinable = (
-        work["cantidad"].notna()
-        & work["precio"].notna()
-        & (work["cantidad"] >= 0)
-        & (work["precio"] > 0)
-    )
-    work["valor_determinable"] = valor_determinable
-    work["valor_total"] = (work["cantidad"] * work["precio"]).where(valor_determinable)
-    work["valor_total"] = work["valor_total"].round(2)
-
-    if "valor_total" in df.columns:
-        declarado = pd.to_numeric(df["valor_total"], errors="coerce")
-        report["valor_total_declarado"] = float(declarado.sum())
-
-    # Identidad de SKU: un código con nombres distintos no tiene identidad demostrable.
-    nombres_norm = work["nombre"].map(_texto_llano)
-    nombres_por_codigo = (
-        pd.DataFrame({"codigo": work["codigo"], "nombre": nombres_norm})
-        .groupby("codigo")["nombre"]
-        .nunique()
-    )
-    codigos_conflicto = set(nombres_por_codigo[nombres_por_codigo > 1].index)
-    work["identidad_sku_valida"] = ~work["codigo"].isin(codigos_conflicto)
-    report["codigos_con_conflicto"] = len(codigos_conflicto)
-    report["registros_conflicto_identidad"] = int((~work["identidad_sku_valida"]).sum())
-
-    # Duplicados de clave: mismo código y ubicación con cantidades/precios distintos.
-    firma = work["cantidad"].astype(str) + "|" + work["precio"].astype(str)
-    work["_firma_clave"] = firma
-    grupos = work.groupby(["codigo", "ubicacion"], dropna=False)
-    work["duplicado_clave"] = grupos["_firma_clave"].transform("nunique") > 1
-    report["registros_duplicado_clave"] = int(work["duplicado_clave"].sum())
-    work = work.drop(columns=["_firma_clave"])
-
-    # Duplicados exactos sobre el registro analítico ya normalizado.
-    subset_duplicados = [
-        "codigo",
-        "nombre",
-        "categoria",
-        "ubicacion",
-        "cantidad",
-        "precio",
-        "valor_total",
-    ]
-    antes_dedup = len(work)
-    work = work.drop_duplicates(subset=subset_duplicados, keep="first").copy()
-    report["duplicados_exactos"] = int(antes_dedup - len(work))
-
-    work = work.sort_values(["codigo", "ubicacion"]).reset_index(drop=True)
-    report["filas_salida"] = int(len(work))
-    report["valor_total_recalculado"] = float(work["valor_total"].sum())
-    report["valor_no_determinable_registros"] = int((~work["valor_determinable"]).sum())
-    report["conciliacion_filas"] = (
-        report["filas_entrada"]
-        == report["filas_salida"]
-        + report["codigos_invalidos"]
-        + report["duplicados_exactos"]
-    )
-    report["conciliacion_valor"] = bool(
-        report["valor_total_declarado"] is None
-        or abs(report["valor_total_declarado"] - report["valor_total_recalculado"]) < 0.01
-    )
-
-    work.attrs["cleaning_report"] = report
+    clean = clean_inventory(dataset, _parameters())
+    result = _to_dataframe(clean)
+    report = clean.report
 
     print("\n=== REPORTE DE LIMPIEZA ===")
-    print(f"Filas: {report['filas_entrada']} entrada -> {report['filas_salida']} salida")
+    print(f"Filas: {report.filas_entrada} entrada -> {report.filas_salida} salida")
     print(
         "Descartes: "
-        f"{report['codigos_invalidos']} código inválido, "
-        f"{report['duplicados_exactos']} duplicado exacto"
+        f"{report.codigos_invalidos} código inválido, "
+        f"{report.duplicados_exactos} duplicado exacto"
     )
-    print(f"Filas con valor no determinable: {report['valor_no_determinable_registros']}")
-    print(f"Valor determinable: ${report['valor_total_recalculado']:,.2f}")
+    print(f"Filas con valor no determinable: {report.valor_no_determinable_registros}")
+    print(f"Valor determinable: ${report.valor_total_recalculado:,.2f}")
+    if clean.completeness.status.value != "complete":
+        print(
+            "Cobertura de registros analizables: "
+            f"{clean.completeness.records_coverage_pct:.2f}%"
+        )
+    return result
 
-    return work
+
+__all__ = [
+    "data_clean",
+    "normalizar_categoria",
+    "normalizar_codigo",
+]

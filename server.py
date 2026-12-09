@@ -13,6 +13,7 @@ from fastapi.templating import Jinja2Templates
 
 import config
 from config import DATA_PATH, REPORTS_PATH
+from inventory_core import CoreError
 from scripts import business_analysis, data_analysis, data_clean, data_load, persistence
 
 app = FastAPI(title="AI Inventory Management")
@@ -34,6 +35,8 @@ def _load_clean_inventory() -> pd.DataFrame:
     """
     try:
         return business_analysis.load_clean_inventory()
+    except CoreError as exc:
+        raise HTTPException(status_code=400, detail=exc.to_dict())
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except FileNotFoundError as exc:
@@ -175,6 +178,8 @@ async def upload_file(request: Request, file: UploadFile):
 
     except HTTPException:
         raise
+    except CoreError as exc:
+        raise HTTPException(status_code=400, detail=exc.to_dict())
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:
@@ -200,17 +205,28 @@ def analysis_abc(
         return business_analysis.abc_classification(
             df, a_threshold=a_threshold, b_threshold=b_threshold
         )
+    except CoreError as exc:
+        raise HTTPException(status_code=400, detail=exc.to_dict())
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
 
 @app.get("/analysis/alerts")
-def analysis_alerts(top: Annotated[int | None, Query(ge=1)] = None):
+def analysis_alerts(
+    top: Annotated[int | None, Query(ge=1)] = None,
+    ambito: Annotated[str, Query(pattern="^(sku|sku_location)$")] = "sku",
+):
     """
-    Devuelve alertas factuales priorizadas. Si no se especifica `top`, devuelve todas.
+    Devuelve alertas factuales priorizadas. `ambito` distingue SKU consolidado y
+    SKU-ubicación. Si no se especifica `top`, devuelve todas.
     """
     df = _load_clean_inventory()
-    return business_analysis.generar_alertas(df, top_n=top)
+    try:
+        return business_analysis.generar_alertas(
+            df, top_n=top, stock_scope=ambito
+        )
+    except CoreError as exc:
+        raise HTTPException(status_code=400, detail=exc.to_dict())
 
 
 @app.get("/analysis/what-if")
@@ -229,5 +245,7 @@ def analysis_what_if(
             top_n=top_n,
             tasa_recuperacion=tasa_recuperacion,
         )
+    except CoreError as exc:
+        raise HTTPException(status_code=400, detail=exc.to_dict())
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))

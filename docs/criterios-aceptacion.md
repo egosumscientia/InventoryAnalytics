@@ -57,16 +57,16 @@ D-11 quedaron parciales según el registro de decisiones.
 
 ## 4. IA-03 — Preparación arquitectónica
 
-| ID | Criterio verificable |
-|---|---|
-| IA03-01 | Mapa de componentes con responsabilidades y fronteras |
-| IA03-02 | Matriz de no duplicación frente a FactoryTwin, aprobada por su responsable |
-| IA03-03 | Contratos de datos con esquema, tipos, unidades, nulos y errores |
-| IA03-04 | Modelo de seguridad: autenticación, autorización, límites y validación de contenido |
-| IA03-05 | Diseño de integridad: atomicidad, versionado, auditoría y concurrencia |
-| IA03-06 | ADR registrados para cada decisión estructural |
-| IA03-07 | Plan de reversión y criterios de migración |
-| IA03-08 | Sin cambios de código de producción en esta etapa |
+| ID | Criterio verificable | Estado IA-03 |
+|---|---|---|
+| IA03-01 | Mapa de componentes con responsabilidades y fronteras | Cumplido: `docs/arquitectura-nucleo.md` |
+| IA03-02 | Matriz de no duplicación frente a FactoryTwin, aprobada por su responsable | Parcial: matriz definida; aprobación de FactoryTwin pendiente (D-07) |
+| IA03-03 | Contratos de datos con esquema, tipos, unidades, nulos y errores | Cumplido: contratos v1.0.0 |
+| IA03-04 | Modelo de seguridad: autenticación, autorización, límites y validación de contenido | Pendiente: pertenece a FactoryTwin/IA-04; el núcleo no accede a datos |
+| IA03-05 | Diseño de integridad: atomicidad, versionado, auditoría y concurrencia | Parcial: persistencia atómica en adaptador; historial/concurrencia en FactoryTwin |
+| IA03-06 | ADR registrados para cada decisión estructural | Cumplido: ADR-IA03-01 a 03 |
+| IA03-07 | Plan de reversión y criterios de migración | Parcial: reversión definida; ejecución en FactoryTwin pendiente |
+| IA03-08 | Sin cambios de código de producción en esta etapa | Cumplido: FactoryTwin no modificado |
 
 ## 5. IA-04 — Transferencia tecnológica
 

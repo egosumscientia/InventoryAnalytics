@@ -1,5 +1,9 @@
 # Inventario de capacidades — InventoryAnalytics
 
+> Documento histórico de IA-01. El estado corregido y desacoplado de IA-02/IA-03 está en
+> [arquitectura del núcleo](arquitectura-nucleo.md) y en la
+> [matriz de trazabilidad](biblioteca-cientifica/matriz-trazabilidad.md).
+
 **Línea base:** `e1605f134e2350b664368c91b980eeaf2c417d39`
 **Método:** inspección estática de los 18 archivos versionados (1.468 líneas). No se ejecutó
 la aplicación ni se procesaron datos externos.

@@ -22,6 +22,10 @@ IA-02 resolvió B-02 a B-06 en el alcance implementado mediante políticas expl�
 resultados no determinables cuando faltan datos. B-01 (referencias comerciales), B-09
 (historial y concurrencia multiproceso) y B-11 (dataset real) subsisten.
 
+IA-03 desacopló el núcleo y definió la frontera de no duplicación, pero no modificó
+FactoryTwin. B-07/D-07 sigue pendiente de acceso y aprobación del responsable de FactoryTwin;
+B-09 queda parcial (persistencia e historial pertenecen a FactoryTwin).
+
 Los identificadores B-08, B-10 y B-12 se retiraron por ser exclusivamente administrativos;
 la autorización única de cada etapa cubre la implementación, validación, commit y push, y el
 alcance de IA-05 se fija al autorizar esa etapa.
@@ -36,8 +40,8 @@ alcance de IA-05 se fija al autorizar esa etapa.
 | D-04 | Capital inmovilizado | (a) días sin movimiento; (b) cobertura excesiva; (c) obsolescencia declarada | (c) en IA-02: no se emite capital inmovilizado sin antigüedad o días sin movimiento | Resuelta IA-02 |
 | D-05 | Datos faltantes y economía | (a) descartar con reporte; (b) imputar con regla; (c) marcar no determinado; moneda e impuestos | (c) para cantidad; valor solo con cantidad ≥ 0 y precio > 0; conciliación cuantificada | Resuelta IA-02 |
 | D-06 | Identidad de SKU y categorías | (a) código canónico único; (b) código + ubicación; (c) lote | (a) para ABC; conflictos de nombre excluidos y cuantificados | Resuelta IA-02 |
-| D-07 | Frontera con FactoryTwin | (a) núcleo como servicio; (b) biblioteca embebida; (c) ETL previo | Depende de la arquitectura de FactoryTwin | Pendiente |
-| D-09 | Infraestructura de pruebas/persistencia | (a) reutilizar FactoryTwin; (b) infraestructura local temporal | (b) en IA-02: pruebas locales sin duplicar FactoryTwin; persistencia completa en IA-03 | Parcial IA-02 |
+| D-07 | Frontera con FactoryTwin | (a) núcleo como servicio; (b) biblioteca embebida; (c) ETL previo | (b) propuesta en IA-03: biblioteca embebida; aprobación de FactoryTwin pendiente (B-07) | Pendiente |
+| D-09 | Infraestructura de pruebas/persistencia | (a) reutilizar FactoryTwin; (b) infraestructura local temporal | (b) en IA-02/IA-03: pruebas locales y persistencia en adaptador; historial en FactoryTwin | Parcial IA-03 |
 | D-11 | Dataset de validación | (a) aportar dataset real anonimizado; (b) usar generador sintético; (c) ambos | (b) en IA-02: fixtures sintéticos; el dataset real sigue pendiente | Parcial IA-02 |
 
 D-08, D-10 y D-12 se retiraron por ser decisiones exclusivamente administrativas: la
@@ -59,4 +63,6 @@ fija al autorizar esa etapa.
 D-01 está parcialmente resuelta: IA-REF-004, IA-REF-005 e IA-REF-006 fueron autorizadas y
 verificadas el 2026-12-09; IA-REF-001 a IA-REF-003 siguen pendientes de adquisición.
 D-02 a D-06 quedaron resueltas para IA-02; D-09 y D-11 son parciales; D-07 sigue pendiente.
-IA-02 fue autorizada y ejecutada el 2026-12-09; su dictamen queda a revisión del propietario.
+IA-02 fue autorizada y ejecutada el 2026-12-09. IA-03 fue autorizada y ejecutada el
+2026-12-09; su frontera con FactoryTwin queda definida, pero la aprobación de D-07 y la
+integración efectiva no se ejecutaron.

@@ -1,0 +1,78 @@
+"""Núcleo analítico desacoplado de InventoryAnalytics.
+
+Uso embebido: construir `InventoryDataset` con `InventoryScope` y registros, llamar a
+`clean_inventory` y luego a `classify_abc`, `stock_status`, `generate_alerts` o
+`simulate_what_if`. El núcleo no escribe archivos ni conoce HTTP, entorno o UI.
+"""
+
+from .contracts import (
+    CONTRACT_VERSION,
+    ABCItem,
+    ABCResult,
+    ABCThresholds,
+    Alert,
+    AlertResult,
+    AnalysisParameters,
+    AnalysisStatus,
+    CleanInventory,
+    CleanRecord,
+    CleaningReport,
+    Completeness,
+    CoreError,
+    CoreErrorCode,
+    InventoryDataset,
+    InventoryRecord,
+    InventoryScope,
+    NonDeterminable,
+    StockItem,
+    StockLocation,
+    StockResult,
+    StockScope,
+    WhatIfItem,
+    WhatIfResult,
+    to_primitive,
+)
+from .core import (
+    canonical_sku,
+    classify_abc,
+    clean_inventory,
+    generate_alerts,
+    normalize_category,
+    simulate_what_if,
+    stock_status,
+)
+
+__all__ = [
+    "CONTRACT_VERSION",
+    "ABCItem",
+    "ABCResult",
+    "ABCThresholds",
+    "Alert",
+    "AlertResult",
+    "AnalysisParameters",
+    "AnalysisStatus",
+    "CleanInventory",
+    "CleanRecord",
+    "CleaningReport",
+    "Completeness",
+    "CoreError",
+    "CoreErrorCode",
+    "InventoryDataset",
+    "InventoryRecord",
+    "InventoryScope",
+    "NonDeterminable",
+    "StockItem",
+    "StockLocation",
+    "StockResult",
+    "StockScope",
+    "WhatIfItem",
+    "WhatIfResult",
+    "to_primitive",
+    "canonical_sku",
+    "classify_abc",
+    "clean_inventory",
+    "generate_alerts",
+    "normalize_category",
+    "simulate_what_if",
+    "stock_status",
+]

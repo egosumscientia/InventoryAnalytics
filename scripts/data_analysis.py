@@ -69,7 +69,10 @@ def productos_sin_stock(df: pd.DataFrame) -> None:
     cantidades = pd.to_numeric(df["cantidad"], errors="coerce")
     sin_stock = df[cantidades.notna() & (cantidades == 0)][["codigo", "nombre"]]
     if not sin_stock.empty:
-        print("\nProductos agotados (cantidad registrada igual a 0):")
+        print(
+            "\nRegistros con cantidad 0 (vista por ubicación; "
+            "el agotamiento consolidado se evalúa en las alertas):"
+        )
         print(sin_stock.to_string(index=False))
     else:
         print("\nNo hay productos agotados en el inventario.")

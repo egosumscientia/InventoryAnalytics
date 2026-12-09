@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from inventory_core import CoreError
 from scripts import business_analysis, data_clean, persistence
 
 
@@ -44,11 +45,21 @@ class DataCleanTests(unittest.TestCase):
                 base_row(codigo="PR001"),
                 base_row(codigo="1234"),
                 base_row(codigo="PR12"),
+                base_row(codigo="SKU-42"),
             ]
         )
-        self.assertEqual(set(df["codigo"]), {"P001", "PR001", "1234"})
+        # No hay restricciones de prefijo/longitud; solo se eliminan espacios internos.
+        self.assertEqual(
+            set(df["codigo"]),
+            {"P 001", "p-001", "PR001", "1234", "PR12", "SKU-42"},
+        )
+        self.assertEqual(df.attrs["cleaning_report"]["codigos_invalidos"], 0)
+        self.assertEqual(df.attrs["cleaning_report"]["filas_salida"], 6)
+
+    def test_empty_code_is_invalid_and_counted(self):
+        df = clean([base_row(codigo="   "), base_row(codigo="P002")])
+        self.assertEqual(set(df["codigo"]), {"P002"})
         self.assertEqual(df.attrs["cleaning_report"]["codigos_invalidos"], 1)
-        self.assertEqual(df.attrs["cleaning_report"]["filas_salida"], 4)
 
     def test_missing_and_negative_quantity_are_not_imputed_to_zero(self):
         df = clean(
@@ -206,7 +217,7 @@ class AbcTests(unittest.TestCase):
 
     def test_invalid_thresholds_raise(self):
         df = clean([base_row()])
-        with self.assertRaises(ValueError):
+        with self.assertRaises(CoreError):
             business_analysis.abc_classification(df, a_threshold=0.95, b_threshold=0.80)
 
     def test_identity_conflict_is_excluded_and_counted(self):
@@ -288,7 +299,7 @@ class WhatIfTests(unittest.TestCase):
     def test_invalid_percentage_raises(self):
         df = clean([base_row()])
         for value in (0, -1, 101):
-            with self.assertRaises(ValueError):
+            with self.assertRaises(CoreError):
                 business_analysis.simular_what_if(df, "Cat A", value)
 
 
@@ -356,17 +367,21 @@ class PerformanceTests(unittest.TestCase):
         ]
         df = frame(rows)
 
-        tracemalloc.start()
         inicio = time.perf_counter()
         limpio = clean(rows)
         abc = business_analysis.abc_classification(limpio)
         alertas = business_analysis.generar_alertas(limpio)
         duracion = time.perf_counter() - inicio
+
+        tracemalloc.start()
+        limpio_mem = clean(rows)
+        business_analysis.abc_classification(limpio_mem)
+        business_analysis.generar_alertas(limpio_mem)
         _, pico = tracemalloc.get_traced_memory()
         tracemalloc.stop()
 
         print(
-            f"\nRendimiento IA-02: {filas} filas, {duracion:.2f}s, "
+            f"\nRendimiento IA-02: {filas} filas, {duracion:.2f}s de cómputo, "
             f"pico {pico / (1024 * 1024):.1f} MB, {len(abc['detalle'])} SKU, "
             f"{len(alertas['alertas'])} alertas"
         )

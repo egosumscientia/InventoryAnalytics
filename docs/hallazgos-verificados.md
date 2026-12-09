@@ -5,22 +5,24 @@
 **Método:** en IA-01, lectura del código y contraste con su documentación. En IA-02 se
 añadieron pruebas ejecutables y validaciones numéricas independientes; las hipótesis no
 comprobadas se marcan como riesgo. Las referencias `archivo:línea` de cada hallazgo
-corresponden a la línea base `e1605`; el estado corregido se verifica con `tests/test_ia02.py`.
+corresponden a la línea base `e1605`; el estado corregido se verifica con
+`tests/test_ia02.py` y `tests/test_ia03.py`. IA-03 movió los algoritmos a `inventory_core`;
+las líneas antiguas se conservan como evidencia histórica.
 
 | ID | Tema | Severidad | Estado IA-02 |
 |---|---|---|---|
 | H-01 | Clasificación ABC: límites y semántica del acumulado | Alta | Corregido: regla inclusiva determinista |
 | H-02 | ABC a nivel de fila, no de SKU | Alta | Corregido: agregación por código |
-| H-03 | Normalización de códigos restrictiva, con colisiones y descarte silencioso | Alta | Corregido: normalización no destructiva y conteo |
-| H-04 | Datos faltantes convertidos en cero y filas descartadas sin métricas | Alta | Corregido: NaN explícito y conciliación |
-| H-05 | Agotamiento y quiebre sin demanda, lead time ni nivel de servicio | Alta | Corregido: P25 eliminado; solo agotado factual |
+| H-03 | Normalización de códigos restrictiva, con colisiones y descarte silencioso | Alta | Corregido IA-03: cualquier código no vacío; conflictos por nombre |
+| H-04 | Datos faltantes convertidos en cero y filas descartadas sin métricas | Alta | Corregido IA-03: NaN, conciliación y completitud explícita |
+| H-05 | Agotamiento y quiebre sin demanda, lead time ni nivel de servicio | Alta | Corregido IA-03: P25 eliminado; agotado consolidado SKU/ubicación |
 | H-06 | Sobre-stock por percentil, sin costo de posesión | Media | Corregido: P75 eliminado |
 | H-07 | Rotación inferida por nombre de columna; ausencia equivale a cero | Alta | Corregido: rotación no determinable |
 | H-08 | Capital inmovilizado definido por dos percentiles superpuestos | Alta | Corregido: regla eliminada |
 | H-09 | Simulación económica lineal y ambigua en el porcentaje | Alta | Corregido: porcentaje único y separación teórica/efectiva |
 | H-10 | Umbrales fijos y dispersos, no configurables | Media | Corregido: configuración centralizada |
 | H-11 | Persistencia no atómica, sin historial, auditoría ni concurrencia | Alta | Parcial: atomicidad y bloqueo; historial a IA-03 |
-| H-12 | Ausencia total de pruebas automatizadas | Alta | Corregido: 30 pruebas |
+| H-12 | Ausencia total de pruebas automatizadas | Alta | Corregido: 47 pruebas |
 | H-13 | Superficie de carga y exposición sin autenticación | Media | Parcial: límite en streaming; acceso a IA-03 |
 | H-14 | Dependencias web sin versión fijada | Media | Corregido: versiones fijadas |
 | H-15 | Taxonomía de categorías no canónica | Media | Parcial: clave normalizada; sin mapa semántico de sinónimos |
@@ -341,7 +343,15 @@ ausencia de pruebas (H-12).
 
 La implementación corrige el núcleo analítico y documenta sus límites científicos en la
 [matriz de trazabilidad](biblioteca-cientifica/matriz-trazabilidad.md). Evidencia ejecutable:
-`tests/test_ia02.py`, 30 pruebas aprobadas; 20 000 filas procesadas en ≈2,1 s con pico de
-≈15 MB. Permanecen en IA-03 la autenticación, el historial, la concurrencia multiproceso y
-la versión del dataset. No se implementaron pronóstico, EOQ ni stock de seguridad: son
-materia de IA-05 y no se anticipan aquí.
+`tests/test_ia02.py` y `tests/test_ia03.py`, 47 pruebas aprobadas. La lógica científica se
+movió a `inventory_core` con contratos v1.0.0; 20 000 filas se procesan en ≈0,8–0,9 s, con pico de ≈18–22 MB. Permanecen fuera del núcleo la autenticación, el
+historial, la concurrencia multiproceso y la versión del dataset. No se implementaron
+pronóstico, EOQ ni stock de seguridad: son materia de IA-05 y no se anticipan aquí.
+
+## Residuales IA-03
+
+| ID | Residuo | Corrección y evidencia |
+|---|---|---|
+| R-01 | Restricciones arbitrarias de formato SKU | Se acepta cualquier código no vacío; se normalizan Unicode/espacios y se preservan mayúsculas y puntuación. `test_arbitrary_sku_formats_are_accepted_without_merging_prefixes`; `test_collision_is_detected_when_same_code_has_different_names`. |
+| R-02 | Agregaciones parciales presentadas como completas | `status` y `completeness` en todos los resultados; códigos inválidos, identidad conflictiva y valores no determinables producen `partial`. `test_invalid_records_make_result_partial_not_complete`. |
+| R-03 | Agotamiento sin ámbito consolidado | `StockScope.SKU` consolida ubicaciones y `StockScope.SKU_LOCATION` evalúa cada una; cantidad faltante o negativa es no determinable. `test_stockout_uses_consolidated_sku_scope`; `test_missing_quantity_makes_stock_not_determinable`; `test_negative_quantity_is_not_a_valid_stock_state`. |

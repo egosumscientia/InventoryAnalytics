@@ -116,6 +116,16 @@
       const res = await fetch("/analysis/abc");
       if (!res.ok) throw new Error("No se pudo obtener ABC");
       const data = await res.json();
+      const errorEl = document.getElementById("abc-error");
+      if (data.status && data.status !== "complete") {
+        const cobertura = data.completeness?.records_coverage_pct ?? "-";
+        const motivos = (data.completeness?.reasons || []).map((r) => r.message).join(" ");
+        errorEl.textContent = `Resultado ${data.status}: cobertura de registros ${cobertura}%. ${motivos}`;
+        errorEl.classList.remove("hidden");
+      } else {
+        errorEl.textContent = "";
+        errorEl.classList.add("hidden");
+      }
       document.getElementById("abc-capital").textContent = `% capital clase A: ${pctFmt(data.capital_a_pct)}`;
       window.__abcTotalValor = data.total_valor || 0;
 
@@ -175,6 +185,15 @@
       const res = await fetch("/analysis/alerts");
       if (!res.ok) throw new Error("No se pudieron obtener alertas");
       const data = await res.json();
+      const errorEl = document.getElementById("alerts-error");
+      if (data.status && data.status !== "complete") {
+        const cobertura = data.completeness?.records_coverage_pct ?? "-";
+        errorEl.textContent = `Resultado ${data.status}: cobertura de registros ${cobertura}%.`;
+        errorEl.classList.remove("hidden");
+      } else {
+        errorEl.textContent = "";
+        errorEl.classList.add("hidden");
+      }
       window.__alertsData = data.alertas || [];
       renderAlerts();
       updateCapitalRiesgo();
@@ -321,6 +340,10 @@
       }
       if (data.motivo_capital) {
         resultEl.innerHTML += `<p class="text-xs text-gray-500 mt-1">${data.motivo_capital}</p>`;
+      }
+      if (data.status && data.status !== "complete") {
+        const cobertura = data.completeness?.records_coverage_pct ?? "-";
+        resultEl.innerHTML += `<p class="text-xs text-amber-700 mt-1">Resultado ${data.status}: cobertura de registros ${cobertura}%.</p>`;
       }
     } catch (err) {
       resultEl.textContent = "";

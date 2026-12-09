@@ -1,6 +1,13 @@
 import os
 from pathlib import Path
 
+from inventory_core.contracts import (
+    CATEGORIA_OTROS,
+    CATEGORIA_SIN_DEFINIR,
+    NOMBRE_SIN_DEFINIR,
+    UBICACION_SIN_DEFINIR,
+)
+
 # Root of the project
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -56,7 +63,6 @@ if MAX_UPLOAD_SIZE_BYTES <= 0:
 if TOP_CATEGORIAS_GRAFICO < 1:
     raise ValueError("TOP_CATEGORIAS_GRAFICO debe ser al menos 1.")
 
-CATEGORIA_SIN_DEFINIR = "Sin categoría"
-CATEGORIA_OTROS = "Otros"
-NOMBRE_SIN_DEFINIR = "Sin nombre"
-UBICACION_SIN_DEFINIR = "Sin ubicación"
+# Identidad del adaptador de laboratorio; FactoryTwin aporta su propio ámbito.
+LAB_TENANT_ID = os.getenv("INVENTORY_TENANT_ID", "lab")
+LAB_PLANT_ID = os.getenv("INVENTORY_PLANT_ID", "lab")

@@ -3,8 +3,8 @@
 **Repositorio:** `egosumscientia/InventoryAnalytics`
 **Línea base:** `e1605f134e2350b664368c91b980eeaf2c417d39`
 **Fecha de formulación:** 2026-12-09
-**Estado global:** IA-01 cerrada; IA-02 ejecutada el 2026-12-09 sobre `4f41ff6` con 30 pruebas
-aprobadas; IA-03 no iniciada.
+**Estado global:** IA-01 cerrada; IA-02 aceptada; IA-03 ejecutada el 2026-12-09 sobre
+`953b3d6` con 47 pruebas aprobadas; IA-04 no iniciada.
 
 ## 1. Propósito
 
@@ -65,7 +65,9 @@ interfaz ni persistencia.
 - **Autorización y entrega:** una sola autorización del propietario cubre implementación,
   validación, commit y push de la etapa.
 - **Dependencias:** B-07 y B-09.
-- **Estado:** no iniciada.
+- **Estado:** ejecutada el 2026-12-09 sobre `953b3d6`; núcleo puro y contratos v1.0.0 en
+  [arquitectura del núcleo](arquitectura-nucleo.md). La aprobación de FactoryTwin (D-07)
+  sigue pendiente y no se modificó su código.
 
 ### IA-04 — Transferencia tecnológica
 
